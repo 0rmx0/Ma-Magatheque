@@ -70,6 +70,8 @@ npm run dev          # http://localhost:3000
 | `POST` | `/api/series/[id]/volumes` | ajoute un tome manuellement à une série |
 | `POST` | `/api/scan` | `{ "isbn": "..." }` → lookup métadonnées + ajout du tome |
 | `POST` | `/api/import` | `{ "format": "csv" \| "json", "content": "..." }` → import en masse |
+| `GET` | `/api/backup` | télécharge la sauvegarde JSON de toute la bibliothèque |
+| `POST` | `/api/backup` | restaure une sauvegarde JSON (remplace toute la bibliothèque, validée par zod) |
 
 ## Format d'import
 

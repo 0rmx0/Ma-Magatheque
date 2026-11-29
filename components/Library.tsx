@@ -9,11 +9,12 @@ import AddTagForm from "./AddTagForm";
 import AddVolumePanel from "./AddVolumePanel";
 import BarcodeScanner from "./BarcodeScanner";
 import ImportPanel from "./ImportPanel";
+import SettingsPanel from "./SettingsPanel";
 import ViewToggle, { type ViewMode } from "./ViewToggle";
 
 type SeriesWithVolumes = Series & { volumes: Volume[] };
 
-type Panel = "series" | "scan" | "import" | null;
+type Panel = "series" | "scan" | "import" | "settings" | null;
 
 export default function Library({ series }: { series: SeriesWithVolumes[] }) {
   const router = useRouter();
@@ -82,6 +83,9 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
         <button className="btn" onClick={() => setPanel(panel === "import" ? null : "import")}>
           Importer un fichier
         </button>
+        <button className="btn" onClick={() => setPanel(panel === "settings" ? null : "settings")}>
+          Paramètres
+        </button>
         <ViewToggle value={view} onChange={changeView} />
       </div>
 
@@ -90,6 +94,7 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
       {panel === "series" && <AddSeriesForm />}
       {panel === "scan" && <BarcodeScanner onScanned={handleScan} />}
       {panel === "import" && <ImportPanel />}
+      {panel === "settings" && <SettingsPanel />}
 
       {series.length === 0 ? (
         <p className="muted">

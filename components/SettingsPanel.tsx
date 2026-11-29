@@ -1,0 +1,99 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+
+export default function SettingsPanel() {
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function downloadBackup() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/backup");
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setMessage({ text: data?.error ?? "Échec de la sauvegarde", error: true });
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `mangatheque-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setMessage({ text: "Sauvegarde téléchargée." });
+    } catch {
+      setMessage({ text: "Erreur réseau pendant la sauvegarde", error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restore(file: File) {
+    if (
+      !window.confirm(
+        "Restaurer cette sauvegarde ? Toute la bibliothèque actuelle sera remplacée.",
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      const text = await file.text();
+      const res = await fetch("/api/backup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: text,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage({ text: data.error ?? "Restauration impossible", error: true });
+        return;
+      }
+      setMessage({
+        text: `Sauvegarde restaurée : ${data.series} série(s), ${data.volumes} tome(s).`,
+      });
+      router.refresh();
+    } catch {
+      setMessage({ text: "Erreur réseau pendant la restauration", error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="panel">
+      <h2>Paramètres</h2>
+      <p className="muted">
+        Sauvegarde toute la bibliothèque (séries, tomes, tags) dans un fichier JSON, ou restaure
+        une sauvegarde précédente.
+      </p>
+      <div className="form-row">
+        <button className="btn btn-primary" onClick={downloadBackup} disabled={busy}>
+          Télécharger une sauvegarde
+        </button>
+        <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}>
+          Restaurer une sauvegarde…
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          style={{ display: "none" }}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) restore(file);
+            event.target.value = "";
+          }}
+        />
+      </div>
+      {message && <p className={`message${message.error ? " error" : ""}`}>{message.text}</p>}
+    </div>
+  );
+}
