@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BrowserMultiFormatReader } from "@zxing/browser";
+import { BarcodeFormat, BrowserMultiFormatReader } from "@zxing/browser";
 
 export default function BarcodeScanner({ onScanned }: { onScanned: (code: string) => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -15,6 +15,17 @@ export default function BarcodeScanner({ onScanned }: { onScanned: (code: string
   useEffect(() => {
     if (!active) return;
     const reader = new BrowserMultiFormatReader();
+    reader.possibleFormats = [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A];
+
+    // Each frame without a barcode makes ZXing console.warn a "not found"
+    // (its bundled ReaderException copy fails the instanceof check), so only
+    // those messages are silenced while the camera is running.
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      if (typeof args[0] === "string" && args[0].startsWith("MultiFormatReader:")) return;
+      originalWarn(...args);
+    };
+
     let controls: { stop: () => void } | undefined;
     let cancelled = false;
 
@@ -43,6 +54,7 @@ export default function BarcodeScanner({ onScanned }: { onScanned: (code: string
     return () => {
       cancelled = true;
       controls?.stop();
+      console.warn = originalWarn;
     };
   }, [active]);
 

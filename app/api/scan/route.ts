@@ -20,6 +20,14 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "ISBN invalide (somme de contrôle)" }, { status: 400 });
   }
 
+  // Book EAN-13 codes always use the 978/979 Bookland prefix.
+  if (!/^97[89]/.test(isbn)) {
+    return NextResponse.json(
+      { error: `Ce code-barres (${isbn}) n'est pas un ISBN de livre (préfixe 978/979 attendu).` },
+      { status: 404 },
+    );
+  }
+
   const existing = await prisma.volume.findUnique({
     where: { isbn },
     include: { series: true },
@@ -37,7 +45,7 @@ export async function POST(req: Request) {
   const metadata = await lookupIsbn(isbn);
   if (!metadata) {
     return NextResponse.json(
-      { error: "Aucune métadonnée trouvée pour cet ISBN" },
+      { error: `Aucune métadonnée trouvée pour l'ISBN ${isbn}.` },
       { status: 404 },
     );
   }

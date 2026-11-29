@@ -105,5 +105,6 @@ async function lookupOpenLibrary(isbn: string): Promise<IsbnMetadata | null> {
 }
 
 export async function lookupIsbn(isbn: string): Promise<IsbnMetadata | null> {
-  return (await lookupGoogleBooks(isbn)) ?? (await lookupOpenLibrary(isbn));
+  const [google, openLibrary] = await Promise.all([lookupGoogleBooks(isbn), lookupOpenLibrary(isbn)]);
+  return google ?? openLibrary;
 }
