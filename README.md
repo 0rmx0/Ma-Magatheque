@@ -17,8 +17,8 @@ Application web pour lister tous les mangas que l'on possède.
   récupérées automatiquement (catalogue BnF en priorité, puis Google Books et OpenLibrary ;
   couverture via Google Books / OpenLibrary / AniList, et sonde OpenLibrary par ISBN pour la
   couverture du tome) et la série est créée ou complétée automatiquement.
-- **Import** de fichier CSV ou JSON pour ajouter des tomes en masse (menu **Paramètres**, avec
-  la sauvegarde/restauration de la base).
+- **Import** de fichier CSV, JSON ou Excel (`.xlsx`) pour ajouter des tomes en masse (menu
+  **Paramètres**, avec la sauvegarde/restauration de la base).
 - Base de données **PostgreSQL**.
 
 ## Design
@@ -77,6 +77,7 @@ npm run dev          # http://localhost:3000
 | `DELETE` | `/api/series/[id]` | supprime une série et ses tomes |
 | `POST` | `/api/series/[id]/volumes` | ajoute un tome manuellement à une série |
 | `POST` | `/api/scan` | `{ "isbn": "..." }` → lookup métadonnées + ajout du tome |
+| `POST` | `/api/import` | `{ "format": "csv" \| "json" \| "xlsx", "content": "..." }` → import en masse (`content` en base64 pour `xlsx`) |
 | `POST` | `/api/import` | `{ "format": "csv" \| "json", "content": "..." }` → import en masse |
 | `POST` | `/api/metadata/refresh` | rafraîchit les métadonnées/couvertures de tous les tomes avec ISBN (`seriesId` optionnel) |
 | `GET` | `/api/backup` | télécharge la sauvegarde JSON de toute la bibliothèque |
@@ -93,6 +94,16 @@ One Piece;Eiichiro Oda;Glénat;1;9782344014668;One Piece - Tome 1;https://...
 
 **JSON** : tableau d'objets (ou objet avec une clé `volumes`) avec les clés `series`,
 `author`, `publisher`, `number`, `isbn`, `title`, `coverUrl`.
+
+**XLSX / Excel** (contenu envoyé en base64) : une feuille dont la première ligne est l'en-tête.
+Deux mises en page sont reconnues :
+
+- liste de séries (type tableur de collection) : en-têtes « TITRE MANGA », « Dernier Numéro »
+  (tomes possédés : « 1-2-5 », « ≈17-19 », « Unique » → tome 1), « Auteur », « Illustrateur »,
+  « Editeur FR », « Type », « Genre », « Thème » (Type/Genre/Thème deviennent des tags) ;
+  « Volumes » (total publié) et « Manque » sont ignorés ;
+- un tome par ligne, comme le CSV : en-têtes « série », « tome », « isbn », « titre », « auteur »,
+  « éditeur », « cover ».
 
 Les doublons (ISBN déjà présent, ou même n° de tome dans la même série) sont ignorés.
 
