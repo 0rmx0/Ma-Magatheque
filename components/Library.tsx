@@ -9,6 +9,7 @@ import AddTagForm from "./AddTagForm";
 import AddVolumePanel from "./AddVolumePanel";
 import BarcodeScanner from "./BarcodeScanner";
 import SeriesBadges from "./SeriesBadges";
+import SeriesStatusButtons from "./SeriesStatusButtons";
 import ToggleCompleteButton from "./ToggleCompleteButton";
 import SettingsPanel from "./SettingsPanel";
 import ViewToggle, { type ViewMode } from "./ViewToggle";
@@ -214,6 +215,7 @@ export default function Library({
               )}
               <AddTagForm seriesId={s.id} tags={s.tags} />
               <AddVolumePanel seriesId={s.id} seriesTitle={s.title} />
+              <SeriesStatusButtons seriesId={s.id} title={s.title} status={s.status} />
               <ToggleCompleteButton seriesId={s.id} complete={s.complete} />
               <button className="btn btn-danger" onClick={() => handleDelete(s.id)}>
                 Supprimer
