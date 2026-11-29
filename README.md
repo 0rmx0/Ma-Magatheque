@@ -89,6 +89,42 @@ npm run dev          # http://localhost:3000
 | `POST` | `/api/metadata/refresh` | rafraîchit les métadonnées/couvertures de tous les tomes avec ISBN (`seriesId` optionnel) |
 | `GET` | `/api/backup` | télécharge la sauvegarde JSON de toute la bibliothèque |
 | `POST` | `/api/backup` | restaure une sauvegarde JSON (remplace toute la bibliothèque, validée par zod) |
+| `POST` | `/api/mcp` | serveur MCP (Streamable HTTP) — voir « Serveur MCP » |
+
+## Serveur MCP
+
+L'application expose un **serveur MCP** (Model Context Protocol) sur `/api/mcp` (transport *Streamable HTTP*, mode sans état), implémenté avec `@modelcontextprotocol/sdk` (`app/api/mcp/route.ts`, `lib/mcp/`). Les outils réutilisent la logique existante (Prisma, lookup ISBN BnF/Sudoc/Google Books/OpenLibrary) :
+
+| Outil | Description |
+| --- | --- |
+| `list_series` | liste les séries (filtres `query`, `tag`, `status`, `limit`) avec tomes possédés et numéros manquants |
+| `get_series` | détail d'une série (`id` ou `title`) avec ses tomes et ses lecteurs |
+| `list_readers` | liste les lecteurs et leur nombre de séries |
+| `search_isbn` | métadonnées d'un ISBN sans ajout (indique si le tome est déjà possédé) |
+| `add_volume` | ajout manuel d'un tome à une série (`seriesId`/`seriesTitle`, `number`, `title`, `isbn`) |
+| `add_volume_by_isbn` | ajout d'un tome par ISBN, équivalent du scan (`seriesId` optionnel) |
+
+### Authentification (YunoHost)
+
+Par défaut, `/api/mcp` est protégé comme tout le site par le **SSO YunoHost (SSOwat)** du reverse proxy : une requête non authentifiée n'atteint jamais l'application.
+
+Pour connecter un client MCP qui ne peut pas suivre la redirection de login SSO (Claude Desktop, Cursor, …) :
+
+1. rendre le chemin `/api/mcp` **public** côté YunoHost (exception SSOwat/nginx de l'app) ;
+2. définir **`MCP_API_KEY`** dans `.env` : le serveur MCP exige alors `Authorization: Bearer <MCP_API_KEY>` sur chaque requête (comparaison à temps constant), sinon `401`.
+
+Exemple de configuration client :
+
+```json
+{
+  "mcpServers": {
+    "ma-magatheque": {
+      "url": "https://<domaine>/api/mcp",
+      "headers": { "Authorization": "Bearer <MCP_API_KEY>" }
+    }
+  }
+}
+```
 
 ## Format d'import
 
