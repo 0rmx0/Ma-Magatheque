@@ -21,17 +21,12 @@ function cleanQuery(query: string): string {
 // tome number is known, appending it to the title query targets that volume.
 async function searchBnf(query: string, tomeNumber: number | null): Promise<TitleSearchResult[]> {
   const q = cleanQuery(query);
-  const queries = [
-    ...(tomeNumber != null ? [`bib.title all "${q} ${tomeNumber}"`] : []),
-    `bib.title all "${q}"`,
-    `bib.anywhere all "${q}"`,
-  ];
-  for (const cql of queries) {
+  const fetchResults = async (cql: string, max: number): Promise<TitleSearchResult[]> => {
     const encoded = encodeURIComponent(cql);
     const xml = await fetchText(
-      `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=${encoded}&recordSchema=unimarcxchange&maximumRecords=10`,
+      `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=${encoded}&recordSchema=unimarcxchange&maximumRecords=${max}`,
     );
-    if (!xml) continue;
+    if (!xml) return [];
     const results: TitleSearchResult[] = [];
     const recordRe = /<[^>]*recordData[^>]*>([\s\S]*?)<\/[^>]*recordData>/g;
     let recordMatch: RegExpExecArray | null;
@@ -39,9 +34,16 @@ async function searchBnf(query: string, tomeNumber: number | null): Promise<Titl
       const metadata = parseUnimarcRecord(recordMatch[1]);
       if (metadata?.title) results.push({ ...metadata, source: "BnF" });
     }
-    if (results.length > 0) return results;
-  }
-  return [];
+    return results;
+  };
+  // With a tome number, combine the targeted query ("series N") with a broad
+  // one on the series title so the main series record is present too.
+  const targeted =
+    tomeNumber != null ? await fetchResults(`bib.title all "${q} ${tomeNumber}"`, 10) : [];
+  const broad = await fetchResults(`bib.title all "${q}"`, tomeNumber != null ? 30 : 10);
+  const merged = [...targeted, ...broad];
+  if (merged.length > 0) return merged;
+  return fetchResults(`bib.anywhere all "${q}"`, 10);
 }
 
 // Sudoc SRU only exposes Dublin Core for title search (pica schema otherwise).
@@ -222,17 +224,25 @@ export async function searchByTitle(query: string, maxResults = 10): Promise<Tit
   const seen = new Set<string>();
   const results: TitleSearchResult[] = [];
   for (const result of [...bnf, ...sudoc, ...google, ...openLibrary, ...aniList]) {
-    const key = `${normalizeTitle(result.seriesTitle ?? result.title)}#${result.number ?? ""}`;
+    const key = `${normalizeTitle(result.title)}#${result.number ?? ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
     results.push(result);
   }
-  // When the query itself carries a tome number ("... tome 12"), rank the
-  // matching volumes first.
+  // Ranking: a tome number present in the query first, then results whose
+  // title actually contains the searched series name (shortest = closest
+  // match, so "One Piece" beats "One piece magazine"), then source priority.
+  const baseNorm = normalizeTitle(baseQuery);
+  const titleOf = (r: TitleSearchResult) => normalizeTitle(r.title);
   results.sort((a, b) => {
-    const aMatch = queryNumber != null && a.number === queryNumber ? 0 : 1;
-    const bMatch = queryNumber != null && b.number === queryNumber ? 0 : 1;
-    if (aMatch !== bMatch) return aMatch - bMatch;
+    const aNum = queryNumber != null && a.number === queryNumber ? 0 : 1;
+    const bNum = queryNumber != null && b.number === queryNumber ? 0 : 1;
+    if (aNum !== bNum) return aNum - bNum;
+    const aTitle = titleOf(a).includes(baseNorm) ? 0 : 1;
+    const bTitle = titleOf(b).includes(baseNorm) ? 0 : 1;
+    if (aTitle !== bTitle) return aTitle - bTitle;
+    const byLength = titleOf(a).length - titleOf(b).length;
+    if (byLength !== 0) return byLength;
     const bySource = SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source);
     if (bySource !== 0) return bySource;
     return (b.coverUrl ? 1 : 0) - (a.coverUrl ? 1 : 0);
