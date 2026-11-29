@@ -11,6 +11,16 @@ export default function BarcodeScanner({ onScanned }: { onScanned: (code: string
 
   const [active, setActive] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [manualCode, setManualCode] = useState("");
+
+  function submitManual(event: React.FormEvent) {
+    event.preventDefault();
+    const code = manualCode.trim();
+    if (!code) return;
+    lastScanRef.current = { text: code, at: Date.now() };
+    onScannedRef.current(code);
+    setManualCode("");
+  }
 
   useEffect(() => {
     if (!active) return;
@@ -73,6 +83,25 @@ export default function BarcodeScanner({ onScanned }: { onScanned: (code: string
       >
         {active ? "Arrêter la caméra" : "Activer la caméra"}
       </button>
+      <form className="manual-scan" onSubmit={submitManual}>
+        <label className="muted" htmlFor="manual-code">
+          Ou saisir le code manuellement (ISBN / EAN-13) :
+        </label>
+        <div className="manual-scan-row">
+          <input
+            id="manual-code"
+            className="input"
+            type="text"
+            inputMode="numeric"
+            placeholder="978…"
+            value={manualCode}
+            onChange={(event) => setManualCode(event.target.value)}
+          />
+          <button className="btn" type="submit" disabled={!manualCode.trim()}>
+            Ajouter
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
