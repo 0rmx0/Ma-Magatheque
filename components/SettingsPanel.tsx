@@ -4,11 +4,55 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ImportPanel from "./ImportPanel";
 
-export default function SettingsPanel() {
+// Spinner icon drawn in VectorCraft (design/icons-refresh.svg), rotation
+// prototyped in EffectCraft (design/refresh-anim.ecproj), animated in CSS.
+function SpinnerIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="spin-icon" aria-hidden="true">
+      <path
+        d="M12 2 A10 10 0 1 1 2 12"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export default function SettingsPanel({ version }: { version: string }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function refreshMetadata() {
+    setBusy(true);
+    setRefreshing(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/metadata/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage({ text: data.error ?? "Échec du rafraîchissement", error: true });
+        return;
+      }
+      setMessage({
+        text: `Métadonnées rafraîchies : ${data.updated}/${data.scanned} tome(s) mis à jour, ${data.failed} sans données trouvées, ${data.skipped} sans ISBN.`,
+      });
+      router.refresh();
+    } catch {
+      setMessage({ text: "Erreur réseau pendant le rafraîchissement", error: true });
+    } finally {
+      setBusy(false);
+      setRefreshing(false);
+    }
+  }
 
   async function downloadBackup() {
     setBusy(true);
@@ -72,6 +116,7 @@ export default function SettingsPanel() {
     <>
       <div className="panel">
         <h2>Paramètres</h2>
+        <p className="muted">Ma Mangathèque — version {version}</p>
         <p className="muted">
           Sauvegarde toute la bibliothèque (séries, tomes, tags) dans un fichier JSON, ou restaure
           une sauvegarde précédente.
@@ -96,6 +141,16 @@ export default function SettingsPanel() {
           />
         </div>
         {message && <p className={`message${message.error ? " error" : ""}`}>{message.text}</p>}
+        <h2 style={{ marginTop: 16 }}>Métadonnées</h2>
+        <p className="muted">
+          Re-interroge les sources (BnF, Sudoc, Google Books, OpenLibrary) pour chaque tome avec
+          un ISBN afin de corriger ou compléter les données (titre, n° de tome, auteur, éditeur,
+          résumé, couverture).
+        </p>
+        <button className="btn" onClick={refreshMetadata} disabled={busy}>
+          {refreshing && <SpinnerIcon />}
+          {refreshing ? "Rafraîchissement en cours…" : "Rafraîchir les métadonnées"}
+        </button>
       </div>
       <ImportPanel />
     </>

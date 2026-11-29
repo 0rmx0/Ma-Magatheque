@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import VolumeList from "@/components/VolumeList";
 import AddVolumePanel from "@/components/AddVolumePanel";
+import AppFooter from "@/components/AppFooter";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,7 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
       </header>
       <AddVolumePanel seriesId={series.id} seriesTitle={series.title} />
       <VolumeList volumes={series.volumes} />
+      <AppFooter />
     </main>
   );
 }

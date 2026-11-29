@@ -27,6 +27,10 @@ Maquette UI (4 écrans : accueil couvertures/liste, détail série, panneau d'aj
 `design/ma-magatheque-ui.figcraft`, réalisée avec FigCraft (preset « Modern Obsidian Dark » :
 fond `#09090B`, cartes `#18181B`, accent indigo `#6366F1`, police Plus Jakarta Sans, rayons
 16/12px). Les tokens sont reflétés en variables CSS dans `app/globals.css`.
+**Animations de feedback** (succès/échec après un scan ou un ajout) : icônes dessinées dans
+VectorCraft (`design/icons-feedback.svg`), motion prototypée dans EffectCraft
+(`design/feedback-anim.ecproj`), puis animées en pur CSS (tracé + pop + shake, zéro dépendance)
+dans `components/FeedbackToast.tsx`.
 L'interface est **responsive mobile-first** : grille de couvertures 2 colonnes, barre
 d'outils sticky avec boutons tactiles (44px), champs en 16px (pas de zoom iOS), en-tête de
 série compact sur `/series/[id]`.
@@ -74,6 +78,8 @@ npm run dev          # http://localhost:3000
 | `POST` | `/api/series/[id]/volumes` | ajoute un tome manuellement à une série |
 | `POST` | `/api/scan` | `{ "isbn": "..." }` → lookup métadonnées + ajout du tome |
 | `POST` | `/api/import` | `{ "format": "csv" \| "json" \| "xlsx", "content": "..." }` → import en masse (`content` en base64 pour `xlsx`) |
+| `POST` | `/api/import` | `{ "format": "csv" \| "json", "content": "..." }` → import en masse |
+| `POST` | `/api/metadata/refresh` | rafraîchit les métadonnées/couvertures de tous les tomes avec ISBN (`seriesId` optionnel) |
 | `GET` | `/api/backup` | télécharge la sauvegarde JSON de toute la bibliothèque |
 | `POST` | `/api/backup` | restaure une sauvegarde JSON (remplace toute la bibliothèque, validée par zod) |
 
