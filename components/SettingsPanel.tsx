@@ -10,6 +10,31 @@ export default function SettingsPanel({ version }: { version: string }) {
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
 
+  async function refreshMetadata() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/metadata/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage({ text: data.error ?? "Échec du rafraîchissement", error: true });
+        return;
+      }
+      setMessage({
+        text: `Métadonnées rafraîchies : ${data.updated}/${data.scanned} tome(s) mis à jour, ${data.failed} sans données trouvées, ${data.skipped} sans ISBN.`,
+      });
+      router.refresh();
+    } catch {
+      setMessage({ text: "Erreur réseau pendant le rafraîchissement", error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function downloadBackup() {
     setBusy(true);
     setMessage(null);
@@ -97,6 +122,15 @@ export default function SettingsPanel({ version }: { version: string }) {
           />
         </div>
         {message && <p className={`message${message.error ? " error" : ""}`}>{message.text}</p>}
+        <h2 style={{ marginTop: 16 }}>Métadonnées</h2>
+        <p className="muted">
+          Re-interroge les sources (BnF, Sudoc, Google Books, OpenLibrary) pour chaque tome avec
+          un ISBN afin de corriger ou compléter les données (titre, n° de tome, auteur, éditeur,
+          résumé, couverture).
+        </p>
+        <button className="btn" onClick={refreshMetadata} disabled={busy}>
+          Rafraîchir les métadonnées
+        </button>
       </div>
       <ImportPanel />
     </>
