@@ -51,7 +51,7 @@ export async function POST(req: Request) {
   }
 
   const series = await upsertSeries({
-    title: metadata.title,
+    title: metadata.seriesTitle ?? metadata.title,
     author: metadata.authors.join(", ") || null,
     publisher: metadata.publisher,
     coverUrl: metadata.coverUrl,
@@ -62,7 +62,7 @@ export async function POST(req: Request) {
     data: {
       seriesId: series.id,
       isbn,
-      number: extractTomeNumber(metadata.title),
+      number: metadata.number ?? extractTomeNumber(metadata.title),
       title: metadata.title,
       coverUrl: metadata.coverUrl,
       source: "SCAN",

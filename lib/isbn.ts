@@ -1,5 +1,7 @@
 export type IsbnMetadata = {
   title: string;
+  seriesTitle?: string | null;
+  number?: number | null;
   authors: string[];
   publisher: string | null;
   description: string | null;
@@ -41,20 +43,39 @@ export function normalizeIsbn(raw: string): string | null {
   return null;
 }
 
-async function fetchJson(url: string, timeoutMs = 8000): Promise<unknown> {
+async function fetchRaw(url: string, accept: string, timeoutMs = 8000): Promise<Response | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { accept: "application/json" },
+      headers: { accept },
     });
-    if (!res.ok) return null;
-    return await res.json();
+    return res.ok ? res : null;
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function fetchJson(url: string, timeoutMs = 8000): Promise<unknown> {
+  const res = await fetchRaw(url, "application/json", timeoutMs);
+  if (!res) return null;
+  try {
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function fetchText(url: string, timeoutMs = 8000): Promise<string | null> {
+  const res = await fetchRaw(url, "application/xml, text/xml, */*", timeoutMs);
+  if (!res) return null;
+  try {
+    return await res.text();
+  } catch {
+    return null;
   }
 }
 
@@ -104,7 +125,91 @@ async function lookupOpenLibrary(isbn: string): Promise<IsbnMetadata | null> {
   };
 }
 
+function xmlUnescape(value: string): string {
+  return value
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
+type MarcSubfield = { code: string; value: string };
+
+function marcFields(recordXml: string, tag: string): MarcSubfield[][] {
+  const fields: MarcSubfield[][] = [];
+  const fieldRe = new RegExp(`<[^>]*datafield[^>]*\\btag="${tag}"[^>]*>([\\s\\S]*?)</[^>]*datafield>`, "g");
+  let fieldMatch: RegExpExecArray | null;
+  while ((fieldMatch = fieldRe.exec(recordXml)) !== null) {
+    const subfields: MarcSubfield[] = [];
+    const subRe = /<[^>]*subfield[^>]*\bcode="([^"])"[^>]*>([\s\S]*?)<\/[^>]*subfield>/g;
+    let subMatch: RegExpExecArray | null;
+    while ((subMatch = subRe.exec(fieldMatch[1])) !== null) {
+      subfields.push({ code: subMatch[1], value: xmlUnescape(subMatch[2]).trim() });
+    }
+    fields.push(subfields);
+  }
+  return fields;
+}
+
+function subfieldValue(fields: MarcSubfield[][], code: string): string | null {
+  for (const field of fields) {
+    const sub = field.find((entry) => entry.code === code);
+    if (sub?.value) return sub.value;
+  }
+  return null;
+}
+
+// BnF catalogue SRU: covers the French legal deposit, so French manga editions
+// (Glénat, Kana, Pika, ...) are reliably present even when Google Books and
+// OpenLibrary miss them. UNIMARC gives the series (225) and volume number (225 $v).
+async function lookupBnf(isbn: string): Promise<IsbnMetadata | null> {
+  const query = encodeURIComponent(`bib.anywhere all "${isbn}"`);
+  const xml = await fetchText(
+    `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=${query}&recordSchema=unimarcxchange&maximumRecords=5`,
+  );
+  if (!xml) return null;
+  const recordRe = /<[^>]*recordData[^>]*>([\s\S]*?)<\/[^>]*recordData>/g;
+  let recordMatch: RegExpExecArray | null;
+  while ((recordMatch = recordRe.exec(xml)) !== null) {
+    const record = recordMatch[1];
+    const title = subfieldValue(marcFields(record, "200"), "a");
+    if (!title) continue;
+    const seriesFields = marcFields(record, "225");
+    const series = seriesFields.find((field) => field.some((sub) => sub.code === "v" && sub.value));
+    const numberDigits = series ? subfieldValue([series], "v")?.match(/\d+/) : null;
+    const parsedNumber = numberDigits ? Number(numberDigits[0]) : NaN;
+    const authors = ["700", "701", "702"]
+      .flatMap((tag) => marcFields(record, tag))
+      .map((field) => {
+        const last = subfieldValue([field], "a") ?? "";
+        const first = subfieldValue([field], "b") ?? "";
+        return first ? `${first} ${last}`.trim() : last;
+      })
+      .filter((author) => author);
+    return {
+      title,
+      seriesTitle: series ? subfieldValue([series], "a") : null,
+      number: Number.isInteger(parsedNumber) ? parsedNumber : null,
+      authors,
+      publisher: subfieldValue(marcFields(record, "210"), "c"),
+      description: subfieldValue(marcFields(record, "330"), "a"),
+      coverUrl: null,
+    };
+  }
+  return null;
+}
+
 export async function lookupIsbn(isbn: string): Promise<IsbnMetadata | null> {
-  const [google, openLibrary] = await Promise.all([lookupGoogleBooks(isbn), lookupOpenLibrary(isbn)]);
-  return google ?? openLibrary;
+  const [google, openLibrary, bnf] = await Promise.all([
+    lookupGoogleBooks(isbn),
+    lookupOpenLibrary(isbn),
+    lookupBnf(isbn),
+  ]);
+  const primary = bnf ?? google ?? openLibrary;
+  if (!primary) return null;
+  const cover = [google, openLibrary].find((entry) => entry?.coverUrl)?.coverUrl ?? null;
+  return { ...primary, coverUrl: primary.coverUrl ?? cover };
 }

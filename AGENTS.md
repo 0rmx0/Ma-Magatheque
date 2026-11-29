@@ -59,9 +59,11 @@ npm run db:studio           # interface Prisma
 
 ## Données externes et sécurité
 
-- La route `POST /api/scan` interroge au runtime les API publiques **Google Books** puis
-  **OpenLibrary** pour les métadonnées d'un ISBN. Aucune clé API n'est nécessaire ; ne pas
-  en hardcoder.
+- La route `POST /api/scan` interroge au runtime les API publiques **catalogue BnF (SRU,
+  dépôt légal français — fiable pour les mangas édités en France)**, **Google Books** et
+  **OpenLibrary** pour les métadonnées d'un ISBN, en parallèle ; BnF est prioritaire et la
+  couverture est reprise de Google Books/OpenLibrary si BnF n'en a pas. Aucune clé API
+  n'est nécessaire ; ne pas en hardcoder.
 - Ne jamais exposer la base ou l'app publiquement : le port PostgreSQL reste bindé sur
   `127.0.0.1` dans `docker-compose.yml`.
 - Les ISBN sont normalisés en ISBN-13 (validation de la somme de contrôle) avant stockage.
