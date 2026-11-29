@@ -1,4 +1,6 @@
-export type IsbnMetadata = {
+export type { IsbnMetadata };
+
+type IsbnMetadata = {
   title: string;
   seriesTitle?: string | null;
   number?: number | null;
@@ -59,7 +61,7 @@ async function fetchRaw(url: string, accept: string, timeoutMs = 8000): Promise<
   }
 }
 
-async function fetchJson(url: string, timeoutMs = 8000): Promise<unknown> {
+export async function fetchJson(url: string, timeoutMs = 8000): Promise<unknown> {
   const res = await fetchRaw(url, "application/json", timeoutMs);
   if (!res) return null;
   try {
@@ -69,7 +71,7 @@ async function fetchJson(url: string, timeoutMs = 8000): Promise<unknown> {
   }
 }
 
-async function fetchText(url: string, timeoutMs = 8000): Promise<string | null> {
+export async function fetchText(url: string, timeoutMs = 8000): Promise<string | null> {
   const res = await fetchRaw(url, "application/xml, text/xml, */*", timeoutMs);
   if (!res) return null;
   try {
@@ -125,7 +127,7 @@ async function lookupOpenLibrary(isbn: string): Promise<IsbnMetadata | null> {
   };
 }
 
-function xmlUnescape(value: string): string {
+export function xmlUnescape(value: string): string {
   return value
     .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
     .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
@@ -164,7 +166,7 @@ function subfieldValue(fields: MarcSubfield[][], code: string): string | null {
 
 // Shared UNIMARC parser (BnF and Sudoc both serve UNIMARC). The volume number
 // lives in 225 $v (series), else 200 $h ("Vol. 1"), else 461 $v.
-function parseUnimarcRecord(record: string): IsbnMetadata | null {
+export function parseUnimarcRecord(record: string): IsbnMetadata | null {
   const titleFields = marcFields(record, "200");
   const title = subfieldValue(titleFields, "a");
   if (!title) return null;
@@ -233,7 +235,7 @@ type AniListMedia = {
 };
 
 // AniList has no ISBN index, so match by title; used only as a cover fallback.
-async function lookupAniListCover(title: string): Promise<string | null> {
+export async function lookupAniListCover(title: string): Promise<string | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {

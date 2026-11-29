@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BarcodeScanner from "./BarcodeScanner";
 import FeedbackToast, { type Toast } from "./FeedbackToast";
+import type { TitleSearchResult } from "@/lib/search";
 
 type Mode = "manual" | "scan";
 
@@ -18,8 +19,49 @@ export default function AddVolumePanel({
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("manual");
   const [form, setForm] = useState({ number: "", isbn: "", title: "" });
+  const [coverUrl, setCoverUrl] = useState("");
+  const [results, setResults] = useState<TitleSearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
   const [toast, setToast] = useState<Toast>(null);
   const [busy, setBusy] = useState(false);
+
+  async function searchMetadata() {
+    const query = (form.title || seriesTitle).trim();
+    if (query.length < 2) return;
+    setSearching(true);
+    setToast(null);
+    setResults([]);
+    try {
+      const res = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setToast({ kind: "error", text: data.error ?? "Recherche impossible" });
+        return;
+      }
+      setResults(data.results ?? []);
+      if (!data.results?.length) {
+        setToast({ kind: "error", text: `Aucune métadonnée trouvée pour « ${query} ».` });
+      }
+    } catch {
+      setToast({ kind: "error", text: "Erreur réseau pendant la recherche" });
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function applyResult(result: TitleSearchResult) {
+    setForm({
+      number: result.number ? String(result.number) : form.number,
+      isbn: form.isbn,
+      title: result.title,
+    });
+    setCoverUrl(result.coverUrl ?? "");
+    setResults([]);
+  }
 
   async function submitManual(event: React.FormEvent) {
     event.preventDefault();
@@ -33,6 +75,7 @@ export default function AddVolumePanel({
           number: form.number ? Number(form.number) : undefined,
           isbn: form.isbn || undefined,
           title: form.title || undefined,
+          coverUrl: coverUrl || undefined,
         }),
       });
       const data = await res.json();
@@ -45,6 +88,8 @@ export default function AddVolumePanel({
         text: `Tome ajouté à « ${seriesTitle} »${data.volume?.number ? ` (T${data.volume.number})` : ""}.`,
       });
       setForm({ number: "", isbn: "", title: "" });
+      setCoverUrl("");
+      setResults([]);
       router.refresh();
     } catch {
       setToast({ kind: "error", text: "Erreur réseau" });
@@ -132,12 +177,53 @@ export default function AddVolumePanel({
                     className="input"
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    placeholder={seriesTitle}
                   />
                 </div>
               </div>
-              <button className="btn btn-primary" type="submit" disabled={busy}>
-                Ajouter ce tome
-              </button>
+              <div className="form-actions">
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={searchMetadata}
+                  disabled={searching || (form.title || seriesTitle).trim().length < 2}
+                >
+                  {searching ? "Recherche…" : "Rechercher les métadonnées"}
+                </button>
+                <button className="btn btn-primary" type="submit" disabled={busy}>
+                  Ajouter ce tome
+                </button>
+              </div>
+              {results.length > 0 && (
+                <div className="search-results">
+                  {results.map((result, index) => (
+                    <button
+                      key={`${result.source}-${index}`}
+                      type="button"
+                      className="search-item"
+                      onClick={() => applyResult(result)}
+                    >
+                      {result.coverUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img className="search-cover" src={result.coverUrl} alt="" />
+                      ) : (
+                        <span className="search-cover search-cover-ph" aria-hidden="true" />
+                      )}
+                      <span className="search-item-text">
+                        <strong>
+                          {result.title}
+                          {result.number ? ` — T${result.number}` : ""}
+                        </strong>
+                        <span className="muted">
+                          {[result.authors.join(", "), result.publisher, result.source]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </form>
           ) : (
             <BarcodeScanner onScanned={handleScan} />
