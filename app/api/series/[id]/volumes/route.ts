@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { normalizeIsbn } from "@/lib/isbn";
+import { searchByTitle, type TitleSearchResult } from "@/lib/search";
+import { extractTomeNumber } from "@/lib/series";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -43,15 +45,42 @@ export async function POST(req: Request, { params }: RouteContext) {
     }
   }
 
+  // No ISBN: fall back to a title search so the volume still gets metadata
+  // (number, title, cover) and the series gets any missing fields.
+  let matched: TitleSearchResult | null = null;
+  if (!isbn && parsed.data.title) {
+    const results = await searchByTitle(parsed.data.title);
+    matched = results[0] ?? null;
+    console.log(
+      `[volume] title-search "${parsed.data.title}" -> ${matched ? `match (${matched.source})` : "no match"}`,
+    );
+  }
+
   const volume = await prisma.volume.create({
     data: {
       seriesId: id,
-      number: parsed.data.number ?? null,
-      title: parsed.data.title || null,
+      number:
+        parsed.data.number ??
+        matched?.number ??
+        (parsed.data.title ? extractTomeNumber(parsed.data.title) : null),
+      title: parsed.data.title || matched?.title || null,
       isbn,
-      coverUrl: parsed.data.coverUrl || null,
+      coverUrl: parsed.data.coverUrl || matched?.coverUrl || null,
       source: "MANUAL",
     },
   });
+
+  if (matched) {
+    await prisma.series.update({
+      where: { id },
+      data: {
+        author: series.author ?? (matched.authors.join(", ") || null),
+        publisher: series.publisher ?? matched.publisher,
+        coverUrl: series.coverUrl ?? matched.coverUrl,
+        summary: series.summary ?? matched.description,
+      },
+    });
+  }
+
   return NextResponse.json({ volume }, { status: 201 });
 }

@@ -2,14 +2,55 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import type { TitleSearchResult } from "@/lib/search";
 
 const EMPTY = { title: "", author: "", publisher: "", coverUrl: "", tags: "" };
 
 export default function AddSeriesForm() {
   const router = useRouter();
   const [form, setForm] = useState(EMPTY);
+  const [summary, setSummary] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [results, setResults] = useState<TitleSearchResult[]>([]);
+
+  async function searchMetadata() {
+    const query = form.title.trim();
+    if (query.length < 2) return;
+    setSearching(true);
+    setError(null);
+    setResults([]);
+    try {
+      const res = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Recherche impossible");
+        return;
+      }
+      setResults(data.results ?? []);
+    } catch {
+      setError("Erreur réseau pendant la recherche");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function applyResult(result: TitleSearchResult) {
+    setForm({
+      ...form,
+      title: result.seriesTitle ?? result.title,
+      author: result.authors.join(", "),
+      publisher: result.publisher ?? "",
+      coverUrl: result.coverUrl ?? "",
+    });
+    setSummary(result.description ?? "");
+    setResults([]);
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -24,6 +65,7 @@ export default function AddSeriesForm() {
           author: form.author,
           publisher: form.publisher,
           coverUrl: form.coverUrl,
+          summary: summary || undefined,
           tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
         }),
       });
@@ -33,6 +75,7 @@ export default function AddSeriesForm() {
         return;
       }
       setForm(EMPTY);
+      setSummary("");
       router.refresh();
     } catch {
       setError("Erreur réseau");
@@ -94,9 +137,49 @@ export default function AddSeriesForm() {
           />
         </div>
       </div>
-      <button className="btn btn-primary" type="submit" disabled={busy || !form.title.trim()}>
-        Ajouter la série
-      </button>
+      <div className="form-actions">
+        <button
+          className="btn"
+          type="button"
+          onClick={searchMetadata}
+          disabled={searching || form.title.trim().length < 2}
+        >
+          {searching ? "Recherche…" : "Rechercher les métadonnées"}
+        </button>
+        <button className="btn btn-primary" type="submit" disabled={busy || !form.title.trim()}>
+          Ajouter la série
+        </button>
+      </div>
+      {results.length > 0 && (
+        <div className="search-results">
+          {results.map((result, index) => (
+            <button
+              key={`${result.source}-${index}`}
+              type="button"
+              className="search-item"
+              onClick={() => applyResult(result)}
+            >
+              {result.coverUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="search-cover" src={result.coverUrl} alt="" />
+              ) : (
+                <span className="search-cover search-cover-ph" aria-hidden="true" />
+              )}
+              <span className="search-item-text">
+                <strong>
+                  {result.seriesTitle ?? result.title}
+                  {result.number ? ` — T${result.number}` : ""}
+                </strong>
+                <span className="muted">
+                  {[result.authors.join(", "), result.publisher, result.source]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       {error && <p className="message error">{error}</p>}
     </form>
   );
