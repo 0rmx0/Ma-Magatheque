@@ -10,7 +10,9 @@ fait de trois façons :
 1. **manuellement** (formulaire : n° de tome, ISBN, titre) ;
 2. **en scannant le code-barres** (EAN-13 / ISBN) via la caméra du navigateur, avec
    récupération automatique des métadonnées ;
-3. **via un import** de fichier CSV ou JSON.
+3. **via un import** de fichier CSV, JSON ou Excel (XLSX, contenu envoyé en base64 à
+   `POST /api/import` avec `format: "xlsx"` ; parsing avec la lib `xlsx` dans `lib/xlsx.ts`,
+   une ligne de la feuille = une série avec la liste des tomes possédés).
 
 Les données sont stockées dans une base **PostgreSQL**.
 

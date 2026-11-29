@@ -4,21 +4,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { normalizeIsbn } from "@/lib/isbn";
 import { upsertSeries, extractTomeNumber } from "@/lib/series";
+import { parseXlsx, type ImportRow } from "@/lib/xlsx";
 
 const importBodySchema = z.object({
-  format: z.enum(["csv", "json"]),
+  format: z.enum(["csv", "json", "xlsx"]),
   content: z.string().min(1),
 });
-
-type ImportRow = {
-  series: string;
-  author?: string;
-  publisher?: string;
-  number?: number;
-  isbn?: string;
-  title?: string;
-  coverUrl?: string;
-};
 
 function parseCsv(content: string): ImportRow[] {
   const result = Papa.parse<Record<string, string>>(content, {
@@ -80,7 +71,9 @@ export async function POST(req: Request) {
     rows =
       parsed.data.format === "csv"
         ? parseCsv(parsed.data.content)
-        : parseJson(parsed.data.content);
+        : parsed.data.format === "json"
+          ? parseJson(parsed.data.content)
+          : parseXlsx(parsed.data.content);
   } catch {
     return NextResponse.json({ error: "Impossible de parser le fichier" }, { status: 400 });
   }
@@ -111,6 +104,7 @@ export async function POST(req: Request) {
         author: row.author ?? null,
         publisher: row.publisher ?? null,
         coverUrl: row.coverUrl ?? null,
+        tags: row.tags ?? null,
       });
 
       if (!isbn && row.number) {
