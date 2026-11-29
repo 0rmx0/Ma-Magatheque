@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { Series, Volume } from "@prisma/client";
 import AddSeriesForm from "./AddSeriesForm";
 import AddTagForm from "./AddTagForm";
-import AddVolumeForm from "./AddVolumeForm";
+import AddVolumePanel from "./AddVolumePanel";
 import BarcodeScanner from "./BarcodeScanner";
 import ImportPanel from "./ImportPanel";
 import ViewToggle, { type ViewMode } from "./ViewToggle";
@@ -136,7 +136,7 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
                 </div>
               )}
               <AddTagForm seriesId={s.id} tags={s.tags} />
-              <AddVolumeForm seriesId={s.id} />
+              <AddVolumePanel seriesId={s.id} seriesTitle={s.title} />
               <button className="btn btn-danger" onClick={() => handleDelete(s.id)}>
                 Supprimer
               </button>

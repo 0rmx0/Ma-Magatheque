@@ -215,6 +215,17 @@ h2 {
   margin-left: auto;
 }
 
+.mode-switch {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.add-volume .panel {
+  margin-top: 8px;
+}
+
 .card-link {
   color: inherit;
   text-decoration: none;

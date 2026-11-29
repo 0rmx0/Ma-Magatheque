@@ -67,6 +67,9 @@ npm run db:studio           # interface Prisma
   titre) en dernier recours. Aucune clé API n'est nécessaire ; ne pas en hardcoder.
 - La page d'accueil liste les séries en grille de couvertures ou en liste (choix persisté
   en localStorage) ; `/series/[id]` détaille une série avec ses tomes dans les deux modes.
+  Chaque série a un bouton « Ajouter un tome » (saisie manuelle ou scan) ; `POST /api/scan`
+  accepte un `seriesId` optionnel pour rattacher le tome scanné à cette série même sans
+  métadonnées.
 - Ne jamais exposer la base ou l'app publiquement : le port PostgreSQL reste bindé sur
   `127.0.0.1` dans `docker-compose.yml`.
 - Les ISBN sont normalisés en ISBN-13 (validation de la somme de contrôle) avant stockage.
