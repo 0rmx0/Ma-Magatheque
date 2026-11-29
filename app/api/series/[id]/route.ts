@@ -8,6 +8,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 const updateSeriesSchema = z.object({
   tags: z.array(z.string()).max(20).optional(),
   complete: z.boolean().optional(),
+  status: z.enum(["CONTINU", "STOP"]).nullish(),
 });
 
 export async function GET(_req: Request, { params }: RouteContext) {
@@ -36,14 +37,18 @@ export async function PATCH(req: Request, { params }: RouteContext) {
   if (!existing) {
     return NextResponse.json({ error: "Série introuvable" }, { status: 404 });
   }
-  const data: { tags?: string[]; complete?: boolean } = {};
+  const data: { tags?: string[]; complete?: boolean; status?: "CONTINU" | "STOP" | null } = {};
   if (parsed.data.tags) data.tags = normalizeTags(parsed.data.tags);
   if (parsed.data.complete !== undefined) data.complete = parsed.data.complete;
+  if (parsed.data.status !== undefined) data.status = parsed.data.status;
   const series = await prisma.series.update({
     where: { id },
     data,
     include: { volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] } },
   });
+  if (parsed.data.status !== undefined) {
+    console.log(`[status] series=${id} -> ${parsed.data.status ?? "null"}`);
+  }
   return NextResponse.json({ series });
 }
 

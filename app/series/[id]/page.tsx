@@ -5,6 +5,7 @@ import VolumeList from "@/components/VolumeList";
 import AddVolumePanel from "@/components/AddVolumePanel";
 import ToggleCompleteButton from "@/components/ToggleCompleteButton";
 import SeriesMetadataPanel from "@/components/SeriesMetadataPanel";
+import SeriesStatusButtons from "@/components/SeriesStatusButtons";
 import AppFooter from "@/components/AppFooter";
 import SeriesBadges from "@/components/SeriesBadges";
 
@@ -46,6 +47,7 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
             totalVolumes={series.totalVolumes}
             complete={series.complete}
           />
+          <SeriesStatusButtons seriesId={series.id} title={series.title} status={series.status} />
           {series.summary && <p>{series.summary}</p>}
           {series.tags.length > 0 && (
             <div className="chips">
