@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import type { Series, Volume } from "@prisma/client";
+import type { Reader, Series, Volume } from "@prisma/client";
 import AddTagForm from "./AddTagForm";
 import AddVolumePanel from "./AddVolumePanel";
 import SeriesBadges from "./SeriesBadges";
@@ -12,14 +12,21 @@ import ToggleCompleteButton from "./ToggleCompleteButton";
 import ViewToggle, { type ViewMode } from "./ViewToggle";
 import FeedbackToast, { type Toast } from "./FeedbackToast";
 
-type SeriesWithVolumes = Series & { volumes: Volume[] };
+type SeriesWithVolumes = Series & { volumes: Volume[]; readers: Reader[] };
 
-export default function Library({ series }: { series: SeriesWithVolumes[] }) {
+export default function Library({
+  series,
+  readers,
+}: {
+  series: SeriesWithVolumes[];
+  readers: Reader[];
+}) {
   const router = useRouter();
   const [toast, setToast] = useState<Toast>(null);
   const [view, setView] = useState<ViewMode>("grid");
   const [query, setQuery] = useState("");
   const [activeTags, setActiveTags] = useState<string[]>([]);
+  const [activeReaders, setActiveReaders] = useState<string[]>([]);
 
   useEffect(() => {
     const saved = localStorage.getItem("series-view");
@@ -52,6 +59,10 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
       const tags = s.tags.map((t) => t.toLowerCase());
       if (!activeTags.every((t) => tags.includes(t.toLowerCase()))) return false;
     }
+    if (activeReaders.length > 0) {
+      const readerIds = s.readers.map((r) => r.id);
+      if (!activeReaders.some((id) => readerIds.includes(id))) return false;
+    }
     if (!q) return true;
     return (
       normalizeText(s.title).includes(q) ||
@@ -64,6 +75,12 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
   function toggleTag(tag: string) {
     setActiveTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+    );
+  }
+
+  function toggleReader(id: string) {
+    setActiveReaders((prev) =>
+      prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id],
     );
   }
 
@@ -110,6 +127,20 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
             ))}
           </div>
         )}
+        {readers.length > 0 && (
+          <div className="chips filter-tags" role="group" aria-label="Filtrer par lecteur">
+            {readers.map((reader) => (
+              <button
+                key={reader.id}
+                type="button"
+                className={`chip chip-reader chip-filter${activeReaders.includes(reader.id) ? " active" : ""}`}
+                onClick={() => toggleReader(reader.id)}
+              >
+                {reader.name}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <FeedbackToast toast={toast} onDone={() => setToast(null)} />
@@ -148,6 +179,15 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
                 totalVolumes={s.totalVolumes}
                 complete={s.complete}
               />
+              {s.readers.length > 0 && (
+                <div className="chips">
+                  {s.readers.map((reader) => (
+                    <span key={reader.id} className="chip chip-reader">
+                      {reader.name}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="chips">
                 {s.volumes.length === 0 && <span className="muted">Aucun tome</span>}
                 {s.volumes.map((v) => (
@@ -200,6 +240,15 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
                   totalVolumes={s.totalVolumes}
                   complete={s.complete}
                 />
+                {s.readers.length > 0 && (
+                  <span className="chips row-tags">
+                    {s.readers.map((reader) => (
+                      <span key={reader.id} className="chip chip-reader">
+                        {reader.name}
+                      </span>
+                    ))}
+                  </span>
+                )}
                 {s.tags.length > 0 && (
                   <span className="chips row-tags">
                     {s.tags.map((t) => (

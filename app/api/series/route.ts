@@ -15,7 +15,10 @@ const createSeriesSchema = z.object({
 
 export async function GET() {
   const series = await prisma.series.findMany({
-    include: { volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] } },
+    include: {
+      volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] },
+      readers: { orderBy: { name: "asc" } },
+    },
     orderBy: { title: "asc" },
   });
   return NextResponse.json({ series });

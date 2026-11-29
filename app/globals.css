@@ -301,6 +301,39 @@ a {
   color: var(--tag-text);
 }
 
+.chip-reader {
+  background: rgba(99, 102, 241, 0.14);
+  color: #a5b4fc;
+  border: 1px solid transparent;
+}
+
+button.chip-filter {
+  cursor: pointer;
+  border: 1px solid transparent;
+  font: inherit;
+}
+
+.chip-filter.active {
+  border-color: var(--brand);
+  color: #c7d2fe;
+  background: rgba(99, 102, 241, 0.28);
+}
+
+.chip-remove {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0 0 0 4px;
+  opacity: 0.7;
+}
+
+.chip-remove:hover {
+  opacity: 1;
+}
+
 .chip-status-continu {
   background: #1e3a8a;
   color: #93c5fd;
