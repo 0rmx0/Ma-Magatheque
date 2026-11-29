@@ -19,6 +19,7 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@prisma/client": "^6.0.0",
     "@zxing/browser": "^0.2.1",
     "next": "^15.1.0",
