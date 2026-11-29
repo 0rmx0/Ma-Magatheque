@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BarcodeScanner from "./BarcodeScanner";
+import FeedbackToast, { type Toast } from "./FeedbackToast";
 
 type Mode = "manual" | "scan";
 
@@ -17,13 +18,13 @@ export default function AddVolumePanel({
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("manual");
   const [form, setForm] = useState({ number: "", isbn: "", title: "" });
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [toast, setToast] = useState<Toast>(null);
   const [busy, setBusy] = useState(false);
 
   async function submitManual(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setMessage(null);
+    setToast(null);
     try {
       const res = await fetch(`/api/series/${seriesId}/volumes`, {
         method: "POST",
@@ -36,23 +37,24 @@ export default function AddVolumePanel({
       });
       const data = await res.json();
       if (!res.ok) {
-        setMessage({ text: data.error ?? "Erreur lors de l'ajout du tome", error: true });
+        setToast({ kind: "error", text: data.error ?? "Erreur lors de l'ajout du tome" });
         return;
       }
-      setMessage({
+      setToast({
+        kind: "success",
         text: `Tome ajouté à « ${seriesTitle} »${data.volume?.number ? ` (T${data.volume.number})` : ""}.`,
       });
       setForm({ number: "", isbn: "", title: "" });
       router.refresh();
     } catch {
-      setMessage({ text: "Erreur réseau", error: true });
+      setToast({ kind: "error", text: "Erreur réseau" });
     } finally {
       setBusy(false);
     }
   }
 
   async function handleScan(code: string) {
-    setMessage(null);
+    setToast(null);
     try {
       const res = await fetch("/api/scan", {
         method: "POST",
@@ -62,17 +64,18 @@ export default function AddVolumePanel({
       const data = await res.json();
       if (res.ok) {
         const v = data.volume;
-        setMessage({
+        setToast({
+          kind: "success",
           text: `Ajouté à « ${data.series.title} » : tome ${v.number ?? "?"}${
             v.title ? ` — ${v.title}` : ""
           } (ISBN ${v.isbn}).`,
         });
         router.refresh();
       } else {
-        setMessage({ text: data.error ?? "Scan impossible", error: true });
+        setToast({ kind: "error", text: data.error ?? "Scan impossible" });
       }
     } catch {
-      setMessage({ text: "Erreur réseau pendant le scan", error: true });
+      setToast({ kind: "error", text: "Erreur réseau pendant le scan" });
     }
   }
 
@@ -139,9 +142,9 @@ export default function AddVolumePanel({
           ) : (
             <BarcodeScanner onScanned={handleScan} />
           )}
-          {message && <p className={`message${message.error ? " error" : ""}`}>{message.text}</p>}
         </div>
       )}
+      <FeedbackToast toast={toast} onDone={() => setToast(null)} />
     </div>
   );
 }
