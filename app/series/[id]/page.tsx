@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import SeriesReadersEditor from "@/components/SeriesReadersEditor";
 import VolumeList from "@/components/VolumeList";
 import AddVolumePanel from "@/components/AddVolumePanel";
 import ToggleCompleteButton from "@/components/ToggleCompleteButton";
@@ -12,10 +13,16 @@ export const dynamic = "force-dynamic";
 
 export default async function SeriesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const series = await prisma.series.findUnique({
-    where: { id },
-    include: { volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] } },
-  });
+  const [series, allReaders] = await Promise.all([
+    prisma.series.findUnique({
+      where: { id },
+      include: {
+        volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] },
+        readers: { orderBy: { name: "asc" } },
+      },
+    }),
+    prisma.reader.findMany({ orderBy: { name: "asc" } }),
+  ]);
   if (!series) notFound();
 
   return (
@@ -61,6 +68,12 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
       </header>
       <AddVolumePanel seriesId={series.id} seriesTitle={series.title} />
       <ToggleCompleteButton seriesId={series.id} complete={series.complete} />
+      <SeriesReadersEditor
+        seriesId={series.id}
+        title={series.title}
+        allReaders={allReaders}
+        assigned={series.readers}
+      />
       <SeriesMetadataPanel
         series={{
           id: series.id,

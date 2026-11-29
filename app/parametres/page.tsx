@@ -1,11 +1,17 @@
+import { prisma } from "@/lib/db";
 import { getAppVersion } from "@/lib/version";
 import SettingsPanel from "@/components/SettingsPanel";
+import ReadersPanel from "@/components/ReadersPanel";
 
 export const metadata = { title: "Paramètres — Ma Mangathèque" };
 
 export const dynamic = "force-dynamic";
 
-export default function ParametresPage() {
+export default async function ParametresPage() {
+  const readers = await prisma.reader.findMany({
+    orderBy: { name: "asc" },
+    include: { _count: { select: { series: true } } },
+  });
   return (
     <main className="container">
       <header className="app-header">
@@ -15,6 +21,7 @@ export default function ParametresPage() {
           <h1>Paramètres</h1>
         </div>
       </header>
+      <ReadersPanel readers={readers} />
       <SettingsPanel version={getAppVersion()} />
     </main>
   );

@@ -9,13 +9,17 @@ const updateSeriesSchema = z.object({
   tags: z.array(z.string()).max(20).optional(),
   complete: z.boolean().optional(),
   status: z.enum(["CONTINU", "STOP"]).nullish(),
+  readers: z.array(z.string().cuid()).max(50).optional(),
 });
 
 export async function GET(_req: Request, { params }: RouteContext) {
   const { id } = await params;
   const series = await prisma.series.findUnique({
     where: { id },
-    include: { volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] } },
+    include: {
+      volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] },
+      readers: { orderBy: { name: "asc" } },
+    },
   });
   if (!series) {
     return NextResponse.json({ error: "Série introuvable" }, { status: 404 });
@@ -37,14 +41,32 @@ export async function PATCH(req: Request, { params }: RouteContext) {
   if (!existing) {
     return NextResponse.json({ error: "Série introuvable" }, { status: 404 });
   }
-  const data: { tags?: string[]; complete?: boolean; status?: "CONTINU" | "STOP" | null } = {};
+  const data: {
+    tags?: string[];
+    complete?: boolean;
+    status?: "CONTINU" | "STOP" | null;
+    readers?: { set: { id: string }[] };
+  } = {};
   if (parsed.data.tags) data.tags = normalizeTags(parsed.data.tags);
   if (parsed.data.complete !== undefined) data.complete = parsed.data.complete;
   if (parsed.data.status !== undefined) data.status = parsed.data.status;
+  if (parsed.data.readers !== undefined) {
+    const readers = await prisma.reader.findMany({
+      where: { id: { in: parsed.data.readers } },
+      select: { id: true },
+    });
+    if (readers.length !== parsed.data.readers.length) {
+      return NextResponse.json({ error: "Lecteur introuvable" }, { status: 400 });
+    }
+    data.readers = { set: readers.map((reader) => ({ id: reader.id })) };
+  }
   const series = await prisma.series.update({
     where: { id },
     data,
-    include: { volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] } },
+    include: {
+      volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] },
+      readers: { orderBy: { name: "asc" } },
+    },
   });
   if (parsed.data.status !== undefined) {
     console.log(`[status] series=${id} -> ${parsed.data.status ?? "null"}`);

@@ -32,6 +32,14 @@ model Series {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   volumes      Volume[]
+  readers      Reader[]      @relation("ReaderToSeries")
+}
+
+model Reader {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  series    Series[] @relation("ReaderToSeries")
 }
 
 model Volume {
