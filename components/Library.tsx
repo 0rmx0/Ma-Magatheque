@@ -104,7 +104,11 @@ export default function Library({
   return (
     <main className="container">
       <header className="app-header">
-        <h1>Ma Mangathèque</h1>
+        <div className="app-brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.svg" alt="" className="app-logo" />
+          <h1>Ma Mangathèque</h1>
+        </div>
         <p className="muted">
           {filtered.length} série(s) · {filteredVolumes} tome(s)
         </p>

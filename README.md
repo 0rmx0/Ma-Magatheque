@@ -23,6 +23,10 @@ Application web pour lister tous les mangas que l'on possède.
 
 ## Design
 
+**Logo** (thème manga : bulle de dialogue à contour d'encre, sparkle, lignes de vitesse, trame de
+points), dessiné en vectoriel dans VectorCraft : source `design/logo.vectorcraft`, exports
+`app/icon.svg` (favicon), `public/logo.svg`, `public/logo-512.png`, `public/logo-192.png`.
+
 Maquette UI (4 écrans : accueil couvertures/liste, détail série, panneau d'ajout de tome) :
 `design/ma-magatheque-ui.figcraft`, réalisée avec FigCraft (preset « Modern Obsidian Dark » :
 fond `#09090B`, cartes `#18181B`, accent indigo `#6366F1`, police Plus Jakarta Sans, rayons
