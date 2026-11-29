@@ -1,13 +1,16 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import type { Prisma, Volume, Reader } from "@prisma/client";
+import { Prisma, type Volume, type Reader } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { normalizeIsbn, lookupIsbn, probeIsbnCover } from "@/lib/isbn";
 import { searchByTitle, type TitleSearchResult } from "@/lib/search";
-import { extractTomeNumber } from "@/lib/series";
+import { extractTomeNumber, mergeDuplicateSeries, normalizeTags } from "@/lib/series";
 import { isSeriesComplete, missingVolumeNumbers } from "@/lib/volumes";
 import { scanIsbn } from "@/lib/scan";
 import { getAppVersion } from "@/lib/version";
+import { runImport } from "@/lib/import";
+import { backupInputShape, buildBackup, restoreBackup } from "@/lib/backup";
+import { refreshMetadata } from "@/lib/metadata";
 
 type SeriesWithRelations = Prisma.SeriesGetPayload<{
   include: { volumes: true; readers: true };
@@ -335,6 +338,338 @@ export function createMcpServer(): McpServer {
         deleted: serializeVolume(volume),
         series: { id: volume.series.id, title: volume.series.title },
       });
+    },
+  );
+
+  server.registerTool(
+    "create_series",
+    {
+      title: "Créer une série",
+      description:
+        "Crée une série vide (sans tome) avec titre obligatoire et métadonnées facultatives (auteur, éditeur, couverture, résumé, tags, nombre total de tomes).",
+      inputSchema: {
+        title: z.string().min(1),
+        author: z.string().optional(),
+        publisher: z.string().optional(),
+        coverUrl: z.string().url().optional().or(z.literal("")),
+        summary: z.string().optional(),
+        tags: z.array(z.string()).max(20).optional(),
+        totalVolumes: z.number().int().positive().nullish(),
+      },
+    },
+    async ({ title, author, publisher, coverUrl, summary, tags, totalVolumes }) => {
+      const series = await prisma.series.create({
+        data: {
+          title: title.trim(),
+          author: author || null,
+          publisher: publisher || null,
+          coverUrl: coverUrl || null,
+          summary: summary || null,
+          tags: normalizeTags(tags ?? []),
+          totalVolumes: totalVolumes ?? null,
+        },
+        include: { volumes: true, readers: true },
+      });
+      console.log(`[mcp] create_series "${series.title}" (${series.id})`);
+      return json({ series: serializeSeries(series) });
+    },
+  );
+
+  server.registerTool(
+    "update_series",
+    {
+      title: "Modifier une série",
+      description:
+        "Modifie une série (par « id » ou « seriesTitle ») : titre, métadonnées (author/publisher/coverUrl/summary/totalVolumes — null efface le champ), tags (remplacés), statut CONTINU/STOP (null efface), complete, lecteurs (tableau d'id, voir list_readers). Les champs absents sont laissés tels quels.",
+      inputSchema: {
+        id: z.string().cuid().optional(),
+        seriesTitle: z.string().optional(),
+        title: z.string().trim().min(1).max(200).optional(),
+        author: z.string().trim().max(200).nullish(),
+        publisher: z.string().trim().max(200).nullish(),
+        coverUrl: z.string().url().max(500).nullish().or(z.literal("")),
+        summary: z.string().max(5000).nullish(),
+        tags: z.array(z.string()).max(20).optional(),
+        status: z.enum(["CONTINU", "STOP"]).nullish(),
+        complete: z.boolean().optional(),
+        totalVolumes: z.number().int().positive().nullish(),
+        readers: z.array(z.string().cuid()).max(50).optional(),
+      },
+    },
+    async (input) => {
+      const { id, seriesTitle, readers, ...fields } = input;
+      if (!id && !seriesTitle) {
+        return failure("Indiquez « id » ou « seriesTitle ».");
+      }
+      const existing = id
+        ? await prisma.series.findUnique({ where: { id } })
+        : await prisma.series.findFirst({
+            where: { title: { equals: seriesTitle, mode: "insensitive" } },
+          });
+      if (!existing) return failure("Série introuvable.");
+
+      const data: Record<string, unknown> = {};
+      if (fields.title !== undefined) data.title = fields.title;
+      for (const key of ["author", "publisher", "coverUrl", "summary"] as const) {
+        if (fields[key] !== undefined) data[key] = fields[key] || null;
+      }
+      if (fields.totalVolumes !== undefined) data.totalVolumes = fields.totalVolumes ?? null;
+      if (fields.tags !== undefined) data.tags = normalizeTags(fields.tags);
+      if (fields.status !== undefined) data.status = fields.status;
+      if (fields.complete !== undefined) data.complete = fields.complete;
+      if (readers !== undefined) {
+        const found = await prisma.reader.findMany({
+          where: { id: { in: readers } },
+          select: { id: true },
+        });
+        if (found.length !== readers.length) return failure("Lecteur introuvable.");
+        data.readers = { set: found.map((reader) => ({ id: reader.id })) };
+      }
+
+      const series = await prisma.series.update({
+        where: { id: existing.id },
+        data,
+        include: {
+          volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] },
+          readers: { orderBy: { name: "asc" } },
+        },
+      });
+      console.log(`[mcp] update_series ${existing.id} keys=${Object.keys(data).join(",") || "-"}`);
+      return json({ series: serializeSeries(series) });
+    },
+  );
+
+  server.registerTool(
+    "delete_series",
+    {
+      title: "Supprimer une série",
+      description:
+        "Supprime une série (par « id » ou « title ») et tous ses tomes (cascade). Destructif.",
+      inputSchema: {
+        id: z.string().cuid().optional(),
+        title: z.string().optional(),
+      },
+    },
+    async ({ id, title }) => {
+      if (!id && !title) return failure("Indiquez « id » ou « title ».");
+      const series = id
+        ? await prisma.series.findUnique({
+            where: { id },
+            include: { _count: { select: { volumes: true } } },
+          })
+        : await prisma.series.findFirst({
+            where: { title: { equals: title, mode: "insensitive" } },
+            include: { _count: { select: { volumes: true } } },
+          });
+      if (!series) return failure("Série introuvable.");
+      await prisma.series.delete({ where: { id: series.id } });
+      console.log(
+        `[mcp] delete_series "${series.title}" (${series.id}) volumes=${series._count.volumes}`,
+      );
+      return json({
+        deleted: { id: series.id, title: series.title, volumes: series._count.volumes },
+      });
+    },
+  );
+
+  server.registerTool(
+    "add_reader",
+    {
+      title: "Ajouter un lecteur",
+      description: "Crée un lecteur (nom unique).",
+      inputSchema: {
+        name: z.string().trim().min(1).max(40),
+      },
+    },
+    async ({ name }) => {
+      try {
+        const reader = await prisma.reader.create({ data: { name } });
+        console.log(`[mcp] add_reader "${reader.name}" (${reader.id})`);
+        return json({ reader });
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+          return failure("Ce lecteur existe déjà.");
+        }
+        throw err;
+      }
+    },
+  );
+
+  server.registerTool(
+    "rename_reader",
+    {
+      title: "Renommer un lecteur",
+      description: "Renomme un lecteur (par « id »).",
+      inputSchema: {
+        id: z.string().cuid(),
+        name: z.string().trim().min(1).max(40),
+      },
+    },
+    async ({ id, name }) => {
+      try {
+        const reader = await prisma.reader.update({ where: { id }, data: { name } });
+        console.log(`[mcp] rename_reader ${id} -> "${reader.name}"`);
+        return json({ reader });
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError) {
+          if (err.code === "P2025") return failure("Lecteur introuvable.");
+          if (err.code === "P2002") return failure("Ce lecteur existe déjà.");
+        }
+        throw err;
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_reader",
+    {
+      title: "Supprimer un lecteur",
+      description: "Supprime un lecteur (par « id »). Les séries associées ne sont pas supprimées.",
+      inputSchema: {
+        id: z.string().cuid(),
+      },
+    },
+    async ({ id }) => {
+      try {
+        const reader = await prisma.reader.delete({ where: { id } });
+        console.log(`[mcp] delete_reader "${reader.name}" (${id})`);
+        return json({ deleted: { id, name: reader.name } });
+      } catch (err) {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+          return failure("Lecteur introuvable.");
+        }
+        throw err;
+      }
+    },
+  );
+
+  server.registerTool(
+    "search_catalog",
+    {
+      title: "Rechercher dans les catalogues",
+      description:
+        "Recherche des métadonnées de manga par titre (BnF, Sudoc, Google Books, OpenLibrary, Nautiljon, Manga-News) sans rien ajouter à la bibliothèque.",
+      inputSchema: {
+        query: z.string().trim().min(2).max(120),
+        maxResults: z.number().int().min(1).max(50).default(10),
+      },
+    },
+    async ({ query, maxResults }) => {
+      const results = await searchByTitle(query, maxResults);
+      console.log(`[mcp] search_catalog "${query}" -> ${results.length} result(s)`);
+      return json({ count: results.length, results });
+    },
+  );
+
+  server.registerTool(
+    "import_volumes",
+    {
+      title: "Importer des tomes (CSV, JSON ou XLSX)",
+      description:
+        "Importe des tomes en masse : « format » csv/json/xlsx et « content » brut (CSV en texte, JSON en texte, XLSX encodé en base64). Même logique que POST /api/import.",
+      inputSchema: {
+        format: z.enum(["csv", "json", "xlsx"]),
+        content: z.string().min(1),
+      },
+    },
+    async ({ format, content }) => {
+      try {
+        const result = await runImport(format, content);
+        console.log(
+          `[mcp] import_volumes format=${format} created=${result.created} skipped=${result.skipped}`,
+        );
+        return json({ format, ...result });
+      } catch {
+        return failure("Impossible de parser le contenu fourni.");
+      }
+    },
+  );
+
+  server.registerTool(
+    "export_backup",
+    {
+      title: "Exporter la bibliothèque (backup JSON)",
+      description:
+        "Retourne la bibliothèque complète en JSON (mêmes données que GET /api/backup) : séries, métadonnées et tomes.",
+      inputSchema: {},
+    },
+    async () => {
+      const backup = await buildBackup();
+      return json(backup);
+    },
+  );
+
+  server.registerTool(
+    "restore_backup",
+    {
+      title: "Restaurer une sauvegarde",
+      description:
+        "Remplace toute la bibliothèque par le contenu d'une sauvegarde (même schéma que POST /api/backup). Destructif : tous les tomes et séries actuels sont supprimés.",
+      inputSchema: backupInputShape,
+    },
+    async ({ series }) => {
+      const parsed = z.object(backupInputShape).safeParse({ series });
+      if (!parsed.success) {
+        return failure("Fichier de sauvegarde invalide.");
+      }
+      try {
+        const result = await restoreBackup(parsed.data);
+        console.log(`[mcp] restore_backup series=${result.series} volumes=${result.volumes}`);
+        return json({ ok: true, ...result });
+      } catch (err) {
+        return failure(err instanceof Error ? err.message : "Restauration impossible.");
+      }
+    },
+  );
+
+  server.registerTool(
+    "delete_library",
+    {
+      title: "Vider la bibliothèque",
+      description:
+        "Supprime toutes les séries et tous les tomes. Destructif et irréversible : exige « confirm » = \"SUPPRIMER\".",
+      inputSchema: {
+        confirm: z.literal("SUPPRIMER"),
+      },
+    },
+    async () => {
+      const [volumes, series] = await prisma.$transaction([
+        prisma.volume.deleteMany({}),
+        prisma.series.deleteMany({}),
+      ]);
+      console.log(`[mcp] delete_library wiped: series=${series.count} volumes=${volumes.count}`);
+      return json({ deleted: { series: series.count, volumes: volumes.count } });
+    },
+  );
+
+  server.registerTool(
+    "dedupe_series",
+    {
+      title: "Dédoublonner les séries",
+      description:
+        "Fusionne les séries qui partagent le même titre (insensible à la casse) : tomes déplacés, champs fusionnés, doublons supprimés.",
+      inputSchema: {},
+    },
+    async () => {
+      const result = await mergeDuplicateSeries();
+      console.log(`[mcp] dedupe_series done: groups=${result.groups} merged=${result.merged}`);
+      return json(result);
+    },
+  );
+
+  server.registerTool(
+    "refresh_metadata",
+    {
+      title: "Rafraîchir les métadonnées",
+      description:
+        "Re-télécharge les métadonnées (titre, numéro, couverture, auteur, éditeur, résumé, total de tomes) des tomes possédés, par ISBN ou par titre, puis dédoublonne les séries. « seriesId » facultatif pour ne cibler qu'une série.",
+      inputSchema: {
+        seriesId: z.string().cuid().optional(),
+      },
+    },
+    async ({ seriesId }) => {
+      const result = await refreshMetadata(seriesId);
+      return json(result);
     },
   );
 

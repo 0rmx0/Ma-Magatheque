@@ -59,7 +59,9 @@ npm run db:studio           # interface Prisma
 - **Parité site ↔ MCP** : toute fonctionnalité exposée sur le site (UI et/ou route API)
   doit aussi être disponible comme outil MCP dans `lib/mcp/server.ts`, et réciproquement
   (ex. suppression d'un tome : bouton sur la page série + `DELETE /api/volumes/[id]` +
-  outil `delete_volume`).
+  outil `delete_volume`). La logique métier partagée (import, backup, refresh métadonnées…)
+  vit dans `lib/` et est appelée à la fois par les routes API et par les outils MCP, pour
+  garantir cette parité structurellement.
 - Après chaque modification de `prisma/schema.prisma`, lancer `npm run db:migrate` et
   committer la migration générée.
 - Ne pas ajouter de dépendance sans en discuter d'abord dans la PR.
