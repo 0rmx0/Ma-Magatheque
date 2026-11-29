@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { lookupIsbn, probeIsbnCover } from "@/lib/isbn";
-import { searchByTitle } from "@/lib/search";
+import { probeIsbnCover } from "@/lib/isbn";
+import { lookupIsbnWithFansites, searchByTitle } from "@/lib/search";
 import { extractTomeNumber, mergeDuplicateSeries } from "@/lib/series";
 
 const bodySchema = z.object({
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
   let byTitleFailed = 0;
   for (const volume of volumes) {
     const isbn = volume.isbn as string;
-    const metadata = await lookupIsbn(isbn);
+    const metadata = await lookupIsbnWithFansites(isbn);
     const cover = (await probeIsbnCover(isbn)) ?? metadata?.coverUrl ?? null;
     if (!metadata && !cover) {
       failed += 1;

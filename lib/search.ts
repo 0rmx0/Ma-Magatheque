@@ -4,13 +4,20 @@ import {
   xmlUnescape,
   parseUnimarcRecord,
   lookupAniListInfo,
+  lookupIsbn,
   type IsbnMetadata,
 } from "@/lib/isbn";
+import {
+  lookupMangaNewsByIsbn,
+  lookupNautiljonByIsbn,
+  searchMangaNews,
+  searchNautiljon,
+} from "@/lib/fansites";
 import { extractTomeNumber, normalizeTitle } from "@/lib/series";
 
 export type TitleSearchResult = IsbnMetadata & { source: string };
 
-const SOURCE_ORDER = ["BnF", "Sudoc", "Google Books", "OpenLibrary", "AniList"];
+const SOURCE_ORDER = ["BnF", "Sudoc", "Nautiljon", "Manga-News", "Google Books", "OpenLibrary", "AniList"];
 
 function cleanQuery(query: string): string {
   return query.replace(/"/g, "").trim();
@@ -206,7 +213,8 @@ async function searchAniList(query: string): Promise<TitleSearchResult[]> {
 
 // Title-based metadata lookup used when no ISBN is available. Sources run in
 // parallel; results are deduplicated and ranked with BnF/Sudoc first (French
-// legal deposit / union catalogue), then the open book APIs, then AniList.
+// legal deposit / union catalogue), then the French manga databases Nautiljon
+// and Manga-News (HTML scraping), then the open book APIs, then AniList.
 export async function searchByTitle(query: string, maxResults = 10): Promise<TitleSearchResult[]> {
   const trimmed = cleanQuery(query);
   if (trimmed.length < 2) return [];
@@ -215,16 +223,18 @@ export async function searchByTitle(query: string, maxResults = 10): Promise<Tit
   const queryNumber = extractTomeNumber(trimmed);
   const baseQuery =
     trimmed.replace(/(?:tome|t\.|vol\.?)\s*\d+\s*$/i, "").trim() || trimmed;
-  const [bnf, sudoc, google, openLibrary, aniList] = await Promise.all([
+  const [bnf, sudoc, nautiljon, mangaNews, google, openLibrary, aniList] = await Promise.all([
     searchBnf(baseQuery, queryNumber),
     searchSudoc(baseQuery),
+    searchNautiljon(baseQuery),
+    searchMangaNews(baseQuery),
     searchGoogleBooks(baseQuery),
     searchOpenLibrary(baseQuery),
     searchAniList(baseQuery),
   ]);
   const seen = new Set<string>();
   const results: TitleSearchResult[] = [];
-  for (const result of [...bnf, ...sudoc, ...google, ...openLibrary, ...aniList]) {
+  for (const result of [...bnf, ...sudoc, ...nautiljon, ...mangaNews, ...google, ...openLibrary, ...aniList]) {
     const key = `${normalizeTitle(result.title)}#${result.number ?? ""}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -259,4 +269,17 @@ export async function searchByTitle(query: string, maxResults = 10): Promise<Tit
     }
   }
   return top;
+}
+
+// ISBN lookup with a fansite fallback: when the catalogue APIs (BnF, Sudoc,
+// Google Books, OpenLibrary) know nothing about an ISBN, try Nautiljon and
+// Manga-News, whose full-text search indexes volume EANs.
+export async function lookupIsbnWithFansites(isbn: string): Promise<IsbnMetadata | null> {
+  const primary = await lookupIsbn(isbn);
+  if (primary) return primary;
+  const [nautiljon, mangaNews] = await Promise.all([
+    lookupNautiljonByIsbn(isbn),
+    lookupMangaNewsByIsbn(isbn),
+  ]);
+  return nautiljon ?? mangaNews;
 }

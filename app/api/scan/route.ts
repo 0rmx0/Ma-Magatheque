@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { normalizeIsbn, lookupIsbn, probeIsbnCover } from "@/lib/isbn";
+import { normalizeIsbn, probeIsbnCover } from "@/lib/isbn";
+import { lookupIsbnWithFansites } from "@/lib/search";
 import { upsertSeries, extractTomeNumber } from "@/lib/series";
 
 const scanSchema = z.object({
@@ -62,7 +63,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Série introuvable" }, { status: 404 });
   }
 
-  const metadata = await lookupIsbn(isbn);
+  const metadata = await lookupIsbnWithFansites(isbn);
 
   // Per-volume cover from OpenLibrary by ISBN when available, else series cover.
   const volumeCover = (await probeIsbnCover(isbn)) ?? metadata?.coverUrl ?? null;
