@@ -1,0 +1,66 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { normalizeIsbn, lookupIsbn } from "@/lib/isbn";
+import { upsertSeries, extractTomeNumber } from "@/lib/series";
+
+const scanSchema = z.object({
+  isbn: z.string().min(8).max(17),
+});
+
+export async function POST(req: Request) {
+  const body = await req.json().catch(() => null);
+  const parsed = scanSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Code scanné invalide" }, { status: 400 });
+  }
+
+  const isbn = normalizeIsbn(parsed.data.isbn);
+  if (!isbn) {
+    return NextResponse.json({ error: "ISBN invalide (somme de contrôle)" }, { status: 400 });
+  }
+
+  const existing = await prisma.volume.findUnique({
+    where: { isbn },
+    include: { series: true },
+  });
+  if (existing) {
+    return NextResponse.json(
+      {
+        error: `Ce tome est déjà dans la bibliothèque : ${existing.series.title}`,
+        volume: existing,
+      },
+      { status: 409 },
+    );
+  }
+
+  const metadata = await lookupIsbn(isbn);
+  if (!metadata) {
+    return NextResponse.json(
+      { error: "Aucune métadonnée trouvée pour cet ISBN" },
+      { status: 404 },
+    );
+  }
+
+  const series = await upsertSeries({
+    title: metadata.title,
+    author: metadata.authors.join(", ") || null,
+    publisher: metadata.publisher,
+    coverUrl: metadata.coverUrl,
+    summary: metadata.description,
+  });
+
+  const volume = await prisma.volume.create({
+    data: {
+      seriesId: series.id,
+      isbn,
+      number: extractTomeNumber(metadata.title),
+      title: metadata.title,
+      coverUrl: metadata.coverUrl,
+      source: "SCAN",
+    },
+    include: { series: true },
+  });
+
+  return NextResponse.json({ series, volume }, { status: 201 });
+}

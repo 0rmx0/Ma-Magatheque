@@ -1,0 +1,74 @@
+# Ma Mangathèque
+
+Application web pour lister tous les mangas que l'on possède.
+
+## Fonctionnalités
+
+- **Liste des séries et des tomes possédés** (page d'accueil).
+- **Ajout manuel** d'une série puis de tomes (n°, ISBN, titre).
+- **Scan de code-barres** (EAN-13 / ISBN) via la caméra : les métadonnées du tome sont
+  récupérées automatiquement (Google Books, puis OpenLibrary en secours) et la série est
+  créée ou complétée automatiquement.
+- **Import** de fichier CSV ou JSON pour ajouter des tomes en masse.
+- Base de données **PostgreSQL**.
+
+## Stack
+
+Next.js 15 (App Router) · React 19 · TypeScript · Prisma · PostgreSQL · ZXing (scan caméra) ·
+PapaParse (CSV) · zod (validation).
+
+## Prérequis
+
+- Node.js >= 20
+- Docker (pour PostgreSQL en local)
+
+## Installation
+
+```bash
+npm install
+cp .env.example .env
+npm run db:up        # PostgreSQL sur 127.0.0.1:5432
+npm run db:migrate   # crée le schéma
+npm run dev          # http://localhost:3000
+```
+
+## Commandes utiles
+
+| Commande | Description |
+| --- | --- |
+| `npm run dev` | serveur de développement |
+| `npm run build` | build de production |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run db:up` / `npm run db:down` | démarre / arrête PostgreSQL |
+| `npm run db:migrate` | migrations Prisma |
+| `npm run db:studio` | interface Prisma Studio |
+
+## API
+
+| Méthode | Route | Description |
+| --- | --- | --- |
+| `GET` | `/api/series` | liste les séries avec leurs tomes |
+| `POST` | `/api/series` | crée une série |
+| `GET` | `/api/series/[id]` | détail d'une série |
+| `DELETE` | `/api/series/[id]` | supprime une série et ses tomes |
+| `POST` | `/api/series/[id]/volumes` | ajoute un tome manuellement à une série |
+| `POST` | `/api/scan` | `{ "isbn": "..." }` → lookup métadonnées + ajout du tome |
+| `POST` | `/api/import` | `{ "format": "csv" \| "json", "content": "..." }` → import en masse |
+
+## Format d'import
+
+**CSV** (séparateur `;`, première ligne d'en-têtes) :
+
+```csv
+série;auteur;éditeur;tome;isbn;titre;cover
+One Piece;Eiichiro Oda;Glénat;1;9782344014668;One Piece - Tome 1;https://...
+```
+
+**JSON** : tableau d'objets (ou objet avec une clé `volumes`) avec les clés `series`,
+`author`, `publisher`, `number`, `isbn`, `title`, `coverUrl`.
+
+Les doublons (ISBN déjà présent, ou même n° de tome dans la même série) sont ignorés.
+
+## Licence
+
+MIT
