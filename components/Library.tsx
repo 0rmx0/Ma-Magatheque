@@ -104,8 +104,9 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
               <div className="chips">
                 {s.volumes.length === 0 && <span className="muted">Aucun tome</span>}
                 {s.volumes.map((v) => (
-                  <span key={v.id} className="chip" title={v.title ?? v.isbn ?? undefined}>
+                  <span key={v.id} className="chip" title={v.title ?? undefined}>
                     {v.number ? `T${v.number}` : "T?"}
+                    {v.isbn ? ` · ${v.isbn}` : ""}
                   </span>
                 ))}
               </div>

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { normalizeIsbn, lookupIsbn } from "@/lib/isbn";
 import { upsertSeries, extractTomeNumber } from "@/lib/series";
@@ -58,17 +59,28 @@ export async function POST(req: Request) {
     summary: metadata.description,
   });
 
-  const volume = await prisma.volume.create({
-    data: {
-      seriesId: series.id,
-      isbn,
-      number: metadata.number ?? extractTomeNumber(metadata.title),
-      title: metadata.title,
-      coverUrl: metadata.coverUrl,
-      source: "SCAN",
-    },
-    include: { series: true },
-  });
+  let volume;
+  try {
+    volume = await prisma.volume.create({
+      data: {
+        seriesId: series.id,
+        isbn,
+        number: metadata.number ?? extractTomeNumber(metadata.title),
+        title: metadata.title,
+        coverUrl: metadata.coverUrl,
+        source: "SCAN",
+      },
+      include: { series: true },
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return NextResponse.json(
+        { error: `Ce tome est déjà dans la bibliothèque : ${series.title}` },
+        { status: 409 },
+      );
+    }
+    throw err;
+  }
 
   return NextResponse.json({ series, volume }, { status: 201 });
 }

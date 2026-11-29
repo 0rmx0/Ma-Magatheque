@@ -175,11 +175,18 @@ async function lookupBnf(isbn: string): Promise<IsbnMetadata | null> {
   let recordMatch: RegExpExecArray | null;
   while ((recordMatch = recordRe.exec(xml)) !== null) {
     const record = recordMatch[1];
-    const title = subfieldValue(marcFields(record, "200"), "a");
+    const titleFields = marcFields(record, "200");
+    const title = subfieldValue(titleFields, "a");
     if (!title) continue;
+    const subtitle = subfieldValue(titleFields, "e");
     const seriesFields = marcFields(record, "225");
     const series = seriesFields.find((field) => field.some((sub) => sub.code === "v" && sub.value));
-    const numberDigits = series ? subfieldValue([series], "v")?.match(/\d+/) : null;
+    // Volume number lives in 225 $v (series), else 200 $h ("Vol. 1"), else 461 $v.
+    const numberSource =
+      (series ? subfieldValue([series], "v") : null) ??
+      subfieldValue(titleFields, "h") ??
+      subfieldValue(marcFields(record, "461"), "v");
+    const numberDigits = numberSource?.match(/\d+/);
     const parsedNumber = numberDigits ? Number(numberDigits[0]) : NaN;
     const authors = ["700", "701", "702"]
       .flatMap((tag) => marcFields(record, tag))
@@ -190,7 +197,7 @@ async function lookupBnf(isbn: string): Promise<IsbnMetadata | null> {
       })
       .filter((author) => author);
     return {
-      title,
+      title: subtitle ? `${title} : ${subtitle}` : title,
       seriesTitle: series ? subfieldValue([series], "a") : null,
       number: Number.isInteger(parsedNumber) ? parsedNumber : null,
       authors,
