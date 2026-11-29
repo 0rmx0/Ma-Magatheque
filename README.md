@@ -17,6 +17,13 @@ Application web pour lister tous les mangas que l'on possède.
 - **Import** de fichier CSV ou JSON pour ajouter des tomes en masse.
 - Base de données **PostgreSQL**.
 
+## Design
+
+Maquette UI (4 écrans : accueil couvertures/liste, détail série, panneau d'ajout de tome) :
+`design/ma-magatheque-ui.figcraft`, réalisée avec FigCraft (preset « Modern Obsidian Dark » :
+fond `#09090B`, cartes `#18181B`, accent indigo `#6366F1`, police Plus Jakarta Sans, rayons
+16/12px). Les tokens sont reflétés en variables CSS dans `app/globals.css`.
+
 ## Stack
 
 Next.js 15 (App Router) · React 19 · TypeScript · Prisma · PostgreSQL · ZXing (scan caméra) ·
