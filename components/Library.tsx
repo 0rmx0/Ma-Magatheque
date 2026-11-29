@@ -4,30 +4,18 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Series, Volume } from "@prisma/client";
-import AddSeriesForm from "./AddSeriesForm";
 import AddTagForm from "./AddTagForm";
 import AddVolumePanel from "./AddVolumePanel";
-import BarcodeScanner from "./BarcodeScanner";
 import SeriesBadges from "./SeriesBadges";
 import SeriesStatusButtons from "./SeriesStatusButtons";
 import ToggleCompleteButton from "./ToggleCompleteButton";
-import SettingsPanel from "./SettingsPanel";
 import ViewToggle, { type ViewMode } from "./ViewToggle";
 import FeedbackToast, { type Toast } from "./FeedbackToast";
 
 type SeriesWithVolumes = Series & { volumes: Volume[] };
 
-type Panel = "series" | "scan" | "settings" | null;
-
-export default function Library({
-  series,
-  version,
-}: {
-  series: SeriesWithVolumes[];
-  version: string;
-}) {
+export default function Library({ series }: { series: SeriesWithVolumes[] }) {
   const router = useRouter();
-  const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState<Toast>(null);
   const [view, setView] = useState<ViewMode>("grid");
   const [query, setQuery] = useState("");
@@ -41,31 +29,6 @@ export default function Library({
   function changeView(next: ViewMode) {
     setView(next);
     localStorage.setItem("series-view", next);
-  }
-
-  async function handleScan(code: string) {
-    setToast(null);
-    try {
-      const res = await fetch("/api/scan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isbn: code }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setToast({
-          kind: "success",
-          text: `Ajouté : ${data.volume.series.title}${
-            data.volume.number ? ` — tome ${data.volume.number}` : ""
-          }`,
-        });
-        router.refresh();
-      } else {
-        setToast({ kind: "error", text: data.error ?? "Scan impossible" });
-      }
-    } catch {
-      setToast({ kind: "error", text: "Erreur réseau pendant le scan" });
-    }
   }
 
   async function handleDelete(seriesId: string) {
@@ -118,15 +81,9 @@ export default function Library({
       </header>
 
       <div className="toolbar">
-        <button className="btn" onClick={() => setPanel(panel === "series" ? null : "series")}>
-          Ajouter une série
-        </button>
-        <button className="btn" onClick={() => setPanel(panel === "scan" ? null : "scan")}>
-          Scanner un code-barres
-        </button>
-        <button className="btn" onClick={() => setPanel(panel === "settings" ? null : "settings")}>
-          Paramètres
-        </button>
+        <Link href="/ajouter" className="btn btn-primary">
+          + Ajouter
+        </Link>
         <ViewToggle value={view} onChange={changeView} />
       </div>
 
@@ -156,10 +113,6 @@ export default function Library({
       </div>
 
       <FeedbackToast toast={toast} onDone={() => setToast(null)} />
-
-      {panel === "series" && <AddSeriesForm />}
-      {panel === "scan" && <BarcodeScanner onScanned={handleScan} />}
-      {panel === "settings" && <SettingsPanel version={version} />}
 
       {series.length === 0 ? (
         <p className="muted">

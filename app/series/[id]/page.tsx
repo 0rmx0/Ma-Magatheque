@@ -6,7 +6,6 @@ import AddVolumePanel from "@/components/AddVolumePanel";
 import ToggleCompleteButton from "@/components/ToggleCompleteButton";
 import SeriesMetadataPanel from "@/components/SeriesMetadataPanel";
 import SeriesStatusButtons from "@/components/SeriesStatusButtons";
-import AppFooter from "@/components/AppFooter";
 import SeriesBadges from "@/components/SeriesBadges";
 
 export const dynamic = "force-dynamic";
@@ -74,7 +73,6 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
         }}
       />
       <VolumeList volumes={series.volumes} totalVolumes={series.totalVolumes} />
-      <AppFooter />
     </main>
   );
 }
