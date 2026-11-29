@@ -76,6 +76,7 @@ export async function POST(req: Request) {
         publisher: targetSeries.publisher ?? metadata?.publisher ?? null,
         coverUrl: targetSeries.coverUrl ?? metadata?.coverUrl ?? volumeCover,
         summary: targetSeries.summary ?? metadata?.description ?? null,
+        totalVolumes: targetSeries.totalVolumes ?? metadata?.totalVolumes ?? null,
       },
     });
   } else {
@@ -92,6 +93,7 @@ export async function POST(req: Request) {
       publisher: metadata.publisher,
       coverUrl: metadata.coverUrl ?? volumeCover,
       summary: metadata.description,
+      totalVolumes: metadata.totalVolumes ?? null,
     });
   }
 

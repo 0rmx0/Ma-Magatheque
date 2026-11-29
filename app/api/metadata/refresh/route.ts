@@ -76,6 +76,7 @@ export async function POST(req: Request) {
         publisher: metadata?.publisher ?? series.publisher,
         coverUrl: metadata?.coverUrl ?? cover ?? series.coverUrl,
         summary: metadata?.description ?? series.summary,
+        totalVolumes: metadata?.totalVolumes ?? series.totalVolumes,
       },
     });
     updated += 1;
@@ -108,6 +109,7 @@ export async function POST(req: Request) {
         publisher: series.publisher ?? metadata.publisher,
         coverUrl: series.coverUrl ?? metadata.coverUrl,
         summary: series.summary ?? metadata.description,
+        totalVolumes: series.totalVolumes ?? metadata.totalVolumes ?? null,
       },
     });
     byTitle += 1;
@@ -137,6 +139,7 @@ export async function POST(req: Request) {
         publisher: series.publisher ?? metadata.publisher,
         coverUrl: series.coverUrl ?? metadata.coverUrl,
         summary: series.summary ?? metadata.description,
+        totalVolumes: series.totalVolumes ?? metadata.totalVolumes ?? null,
       },
     });
     seriesUpdated += 1;

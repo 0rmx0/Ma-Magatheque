@@ -12,6 +12,7 @@ type SeriesInfo = {
   publisher: string | null;
   coverUrl: string | null;
   summary: string | null;
+  totalVolumes: number | null;
 };
 
 export default function SeriesMetadataPanel({ series }: { series: SeriesInfo }) {
@@ -62,6 +63,7 @@ export default function SeriesMetadataPanel({ series }: { series: SeriesInfo }) 
           publisher: result.publisher ?? null,
           coverUrl: result.coverUrl ?? null,
           summary: result.description ?? null,
+          totalVolumes: result.totalVolumes ?? null,
           source: result.source,
         }),
       });
@@ -86,7 +88,7 @@ export default function SeriesMetadataPanel({ series }: { series: SeriesInfo }) 
   async function clearMetadata() {
     if (
       !window.confirm(
-        `Effacer les métadonnées de « ${series.title} » (auteur, éditeur, couverture, résumé) ? Le titre et les tags sont conservés.`,
+        `Effacer les métadonnées de « ${series.title} » (auteur, éditeur, couverture, résumé, nombre de tomes) ? Le titre et les tags sont conservés.`,
       )
     ) {
       return;
@@ -117,6 +119,7 @@ export default function SeriesMetadataPanel({ series }: { series: SeriesInfo }) 
         {[series.author, series.publisher].filter(Boolean).join(" · ") || "Aucune métadonnée"}
         {series.coverUrl ? " · couverture renseignée" : ""}
         {series.summary ? " · résumé renseigné" : ""}
+        {series.totalVolumes ? ` · ${series.totalVolumes} tome(s) paru(s)` : ""}
       </p>
       <div className="form-row">
         <div className="field">
@@ -170,7 +173,12 @@ export default function SeriesMetadataPanel({ series }: { series: SeriesInfo }) 
                   {result.number ? ` — T${result.number}` : ""}
                 </strong>
                 <span className="muted">
-                  {[result.authors.join(", "), result.publisher, result.source]
+                  {[
+                    result.authors.join(", "),
+                    result.publisher,
+                    result.totalVolumes ? `${result.totalVolumes} tomes parus` : null,
+                    result.source,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import VolumeList from "@/components/VolumeList";
 import AddVolumePanel from "@/components/AddVolumePanel";
+import ToggleCompleteButton from "@/components/ToggleCompleteButton";
 import SeriesMetadataPanel from "@/components/SeriesMetadataPanel";
 import AppFooter from "@/components/AppFooter";
 import SeriesBadges from "@/components/SeriesBadges";
@@ -39,7 +40,12 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
               {series.publisher ? ` · ${series.publisher}` : ""}
             </p>
           )}
-          <SeriesBadges status={series.status} volumes={series.volumes} />
+          <SeriesBadges
+            status={series.status}
+            volumes={series.volumes}
+            totalVolumes={series.totalVolumes}
+            complete={series.complete}
+          />
           {series.summary && <p>{series.summary}</p>}
           {series.tags.length > 0 && (
             <div className="chips">
@@ -53,6 +59,7 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
         </div>
       </header>
       <AddVolumePanel seriesId={series.id} seriesTitle={series.title} />
+      <ToggleCompleteButton seriesId={series.id} complete={series.complete} />
       <SeriesMetadataPanel
         series={{
           id: series.id,
@@ -61,9 +68,10 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
           publisher: series.publisher,
           coverUrl: series.coverUrl,
           summary: series.summary,
+          totalVolumes: series.totalVolumes,
         }}
       />
-      <VolumeList volumes={series.volumes} />
+      <VolumeList volumes={series.volumes} totalVolumes={series.totalVolumes} />
       <AppFooter />
     </main>
   );

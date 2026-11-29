@@ -9,6 +9,7 @@ export type SeriesInput = {
   summary?: string | null;
   tags?: string[] | null;
   status?: SeriesStatus | null;
+  totalVolumes?: number | null;
 };
 
 export function normalizeTitle(title: string): string {
@@ -44,6 +45,7 @@ export async function upsertSeries(input: SeriesInput) {
         summary: existing.summary ?? input.summary ?? null,
         tags: normalizeTags([...existing.tags, ...(input.tags ?? [])]),
         status: existing.status ?? input.status ?? null,
+        totalVolumes: existing.totalVolumes ?? input.totalVolumes ?? null,
       },
     });
   }
@@ -56,6 +58,7 @@ export async function upsertSeries(input: SeriesInput) {
       summary: input.summary ?? null,
       tags: normalizeTags(input.tags ?? []),
       status: input.status ?? null,
+      totalVolumes: input.totalVolumes ?? null,
     },
   });
 }

@@ -4,7 +4,13 @@ import { useEffect, useState } from "react";
 import type { Volume } from "@prisma/client";
 import ViewToggle, { type ViewMode } from "./ViewToggle";
 
-export default function VolumeList({ volumes }: { volumes: Volume[] }) {
+export default function VolumeList({
+  volumes,
+  totalVolumes,
+}: {
+  volumes: Volume[];
+  totalVolumes?: number | null;
+}) {
   const [view, setView] = useState<ViewMode>("grid");
 
   useEffect(() => {
@@ -24,7 +30,10 @@ export default function VolumeList({ volumes }: { volumes: Volume[] }) {
   return (
     <section>
       <div className="toolbar">
-        <h2>Tomes ({volumes.length})</h2>
+        <h2>
+          Tomes ({volumes.length}
+          {totalVolumes ? `/${totalVolumes}` : ""})
+        </h2>
         <ViewToggle value={view} onChange={change} />
       </div>
       {view === "grid" ? (

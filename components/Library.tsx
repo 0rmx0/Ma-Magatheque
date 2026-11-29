@@ -9,6 +9,7 @@ import AddTagForm from "./AddTagForm";
 import AddVolumePanel from "./AddVolumePanel";
 import BarcodeScanner from "./BarcodeScanner";
 import SeriesBadges from "./SeriesBadges";
+import ToggleCompleteButton from "./ToggleCompleteButton";
 import SettingsPanel from "./SettingsPanel";
 import ViewToggle, { type ViewMode } from "./ViewToggle";
 import FeedbackToast, { type Toast } from "./FeedbackToast";
@@ -187,7 +188,12 @@ export default function Library({
                   )}
                 </div>
               </Link>
-              <SeriesBadges status={s.status} volumes={s.volumes} />
+              <SeriesBadges
+                status={s.status}
+                volumes={s.volumes}
+                totalVolumes={s.totalVolumes}
+                complete={s.complete}
+              />
               <div className="chips">
                 {s.volumes.length === 0 && <span className="muted">Aucun tome</span>}
                 {s.volumes.map((v) => (
@@ -208,6 +214,7 @@ export default function Library({
               )}
               <AddTagForm seriesId={s.id} tags={s.tags} />
               <AddVolumePanel seriesId={s.id} seriesTitle={s.title} />
+              <ToggleCompleteButton seriesId={s.id} complete={s.complete} />
               <button className="btn btn-danger" onClick={() => handleDelete(s.id)}>
                 Supprimer
               </button>
@@ -229,9 +236,15 @@ export default function Library({
                 <span className="muted">
                   {[s.author, s.publisher].filter(Boolean).join(" · ")}
                   {s.author || s.publisher ? " · " : ""}
-                  {s.volumes.length} tome(s)
+                  {s.volumes.length}
+                  {s.totalVolumes ? `/${s.totalVolumes}` : ""} tome(s)
                 </span>
-                <SeriesBadges status={s.status} volumes={s.volumes} />
+                <SeriesBadges
+                  status={s.status}
+                  volumes={s.volumes}
+                  totalVolumes={s.totalVolumes}
+                  complete={s.complete}
+                />
                 {s.tags.length > 0 && (
                   <span className="chips row-tags">
                     {s.tags.map((t) => (
