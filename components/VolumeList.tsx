@@ -1,8 +1,44 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Volume } from "@prisma/client";
 import ViewToggle, { type ViewMode } from "./ViewToggle";
+
+function DeleteVolumeButton({ volume, onDeleted }: { volume: Volume; onDeleted: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const label = `le tome ${volume.number ?? "?"}${volume.title ? ` « ${volume.title} »` : ""}`;
+
+  async function remove() {
+    if (!window.confirm(`Supprimer ${label} de la bibliothèque ?`)) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/volumes/${volume.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        window.alert(data?.error ?? "Suppression impossible");
+        return;
+      }
+      onDeleted();
+    } catch {
+      window.alert("Erreur réseau");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className="btn btn-danger btn-sm"
+      onClick={remove}
+      disabled={busy}
+      title={`Supprimer ${label}`}
+    >
+      Supprimer
+    </button>
+  );
+}
 
 export default function VolumeList({
   volumes,
@@ -12,6 +48,11 @@ export default function VolumeList({
   totalVolumes?: number | null;
 }) {
   const [view, setView] = useState<ViewMode>("grid");
+  const router = useRouter();
+
+  function handleDeleted() {
+    router.refresh();
+  }
 
   useEffect(() => {
     const saved = localStorage.getItem("volumes-view");
@@ -49,6 +90,7 @@ export default function VolumeList({
               <strong>{v.number ? `Tome ${v.number}` : "Tome ?"}</strong>
               {v.title && <p className="muted">{v.title}</p>}
               {v.isbn && <p className="muted">ISBN {v.isbn}</p>}
+              <DeleteVolumeButton volume={v} onDeleted={handleDeleted} />
             </div>
           ))}
         </div>
@@ -67,6 +109,7 @@ export default function VolumeList({
                 {v.title && <span className="muted">{v.title}</span>}
               </div>
               {v.isbn && <span className="muted">ISBN {v.isbn}</span>}
+              <DeleteVolumeButton volume={v} onDeleted={handleDeleted} />
             </div>
           ))}
         </div>
