@@ -4,11 +4,14 @@ Application web pour lister tous les mangas que l'on possède.
 
 ## Fonctionnalités
 
-- **Liste des séries et des tomes possédés** (page d'accueil).
+- **Liste des séries et des tomes possédés** (page d'accueil), affichable en grille de
+  couvertures ou en liste (choix mémorisé). Un clic sur une série ouvre sa page dédiée
+  (`/series/[id]`) où les tomes s'affichent aussi en couvertures ou en liste.
 - **Ajout manuel** d'une série puis de tomes (n°, ISBN, titre).
 - **Scan de code-barres** (EAN-13 / ISBN) via la caméra : les métadonnées du tome sont
-  récupérées automatiquement (Google Books, puis OpenLibrary en secours) et la série est
-  créée ou complétée automatiquement.
+  récupérées automatiquement (catalogue BnF en priorité, puis Google Books et OpenLibrary ;
+  couverture via Google Books / OpenLibrary / AniList, et sonde OpenLibrary par ISBN pour la
+  couverture du tome) et la série est créée ou complétée automatiquement.
 - **Import** de fichier CSV ou JSON pour ajouter des tomes en masse.
 - Base de données **PostgreSQL**.
 

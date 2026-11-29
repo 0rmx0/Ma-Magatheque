@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import type { Series, Volume } from "@prisma/client";
 import AddSeriesForm from "./AddSeriesForm";
 import AddTagForm from "./AddTagForm";
 import AddVolumeForm from "./AddVolumeForm";
 import BarcodeScanner from "./BarcodeScanner";
 import ImportPanel from "./ImportPanel";
+import ViewToggle, { type ViewMode } from "./ViewToggle";
 
 type SeriesWithVolumes = Series & { volumes: Volume[] };
 
@@ -17,6 +19,17 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [view, setView] = useState<ViewMode>("grid");
+
+  useEffect(() => {
+    const saved = localStorage.getItem("series-view");
+    if (saved === "grid" || saved === "list") setView(saved);
+  }, []);
+
+  function changeView(next: ViewMode) {
+    setView(next);
+    localStorage.setItem("series-view", next);
+  }
 
   async function handleScan(code: string) {
     setMessage(null);
@@ -69,6 +82,7 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
         <button className="btn" onClick={() => setPanel(panel === "import" ? null : "import")}>
           Importer un fichier
         </button>
+        <ViewToggle value={view} onChange={changeView} />
       </div>
 
       {message && <p className={`message${message.error ? " error" : ""}`}>{message.text}</p>}
@@ -82,25 +96,27 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
           Aucun manga pour l&apos;instant. Ajoute une série, scanne un code-barres ou importe un
           fichier.
         </p>
-      ) : (
+      ) : view === "grid" ? (
         <div className="grid">
           {series.map((s) => (
             <article key={s.id} className="card">
-              {s.coverUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img className="cover" src={s.coverUrl} alt={s.title} />
-              ) : (
-                <div className="cover cover-placeholder">{s.title}</div>
-              )}
-              <div>
-                <h2>{s.title}</h2>
-                {s.author && (
-                  <p className="muted">
-                    {s.author}
-                    {s.publisher ? ` · ${s.publisher}` : ""}
-                  </p>
+              <Link href={`/series/${s.id}`} className="card-link">
+                {s.coverUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img className="cover" src={s.coverUrl} alt={s.title} />
+                ) : (
+                  <div className="cover cover-placeholder">{s.title}</div>
                 )}
-              </div>
+                <div>
+                  <h2>{s.title}</h2>
+                  {s.author && (
+                    <p className="muted">
+                      {s.author}
+                      {s.publisher ? ` · ${s.publisher}` : ""}
+                    </p>
+                  )}
+                </div>
+              </Link>
               <div className="chips">
                 {s.volumes.length === 0 && <span className="muted">Aucun tome</span>}
                 {s.volumes.map((v) => (
@@ -125,6 +141,34 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
                 Supprimer
               </button>
             </article>
+          ))}
+        </div>
+      ) : (
+        <div className="list-rows">
+          {series.map((s) => (
+            <Link key={s.id} href={`/series/${s.id}`} className="row">
+              {s.coverUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="thumb" src={s.coverUrl} alt="" />
+              ) : (
+                <div className="thumb cover-placeholder">{s.title.slice(0, 2)}</div>
+              )}
+              <div className="row-main">
+                <strong>{s.title}</strong>
+                <span className="muted">
+                  {[s.author, s.publisher].filter(Boolean).join(" · ")}
+                  {s.author || s.publisher ? " · " : ""}
+                  {s.volumes.length} tome(s)
+                </span>
+              </div>
+              <div className="chips">
+                {s.volumes.map((v) => (
+                  <span key={v.id} className="chip">
+                    {v.number ? `T${v.number}` : "T?"}
+                  </span>
+                ))}
+              </div>
+            </Link>
           ))}
         </div>
       )}

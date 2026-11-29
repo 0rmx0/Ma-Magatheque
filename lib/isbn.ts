@@ -209,6 +209,54 @@ async function lookupBnf(isbn: string): Promise<IsbnMetadata | null> {
   return null;
 }
 
+type AniListMedia = {
+  title?: { romaji?: string | null; native?: string | null } | null;
+  coverImage?: { extraLarge?: string | null; large?: string | null } | null;
+};
+
+// AniList has no ISBN index, so match by title; used only as a cover fallback.
+async function lookupAniListCover(title: string): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      signal: controller.signal,
+      headers: { "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        query:
+          "query ($search: String) { Page(perPage: 5) { media(search: $search, type: MANGA) { title { romaji native } coverImage { extraLarge large } } } }",
+        variables: { search: title },
+      }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { data?: { Page?: { media?: AniListMedia[] } } };
+    const media = data.data?.Page?.media ?? [];
+    const wanted = title.trim().toLowerCase();
+    const exact = media.find(
+      (entry) =>
+        entry.title?.romaji?.toLowerCase() === wanted ||
+        entry.title?.native?.toLowerCase() === wanted,
+    );
+    const pick = exact ?? media.find((entry) => entry.coverImage?.extraLarge ?? entry.coverImage?.large);
+    return pick?.coverImage?.extraLarge ?? pick?.coverImage?.large ?? null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// OpenLibrary serves a 1x1 GIF placeholder when it has no cover for an ISBN.
+export async function probeIsbnCover(isbn: string): Promise<string | null> {
+  const url = `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg`;
+  const res = await fetchRaw(url, "image/*");
+  if (!res) return null;
+  const type = res.headers.get("content-type") ?? "";
+  if (!type.startsWith("image/") || type.includes("gif")) return null;
+  return url;
+}
+
 export async function lookupIsbn(isbn: string): Promise<IsbnMetadata | null> {
   const [google, openLibrary, bnf] = await Promise.all([
     lookupGoogleBooks(isbn),
@@ -217,6 +265,7 @@ export async function lookupIsbn(isbn: string): Promise<IsbnMetadata | null> {
   ]);
   const primary = bnf ?? google ?? openLibrary;
   if (!primary) return null;
-  const cover = [google, openLibrary].find((entry) => entry?.coverUrl)?.coverUrl ?? null;
-  return { ...primary, coverUrl: primary.coverUrl ?? cover };
+  let coverUrl = primary.coverUrl ?? google?.coverUrl ?? openLibrary?.coverUrl ?? null;
+  if (!coverUrl) coverUrl = await lookupAniListCover(primary.title);
+  return { ...primary, coverUrl };
 }

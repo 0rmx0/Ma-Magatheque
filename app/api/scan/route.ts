@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { normalizeIsbn, lookupIsbn } from "@/lib/isbn";
+import { normalizeIsbn, lookupIsbn, probeIsbnCover } from "@/lib/isbn";
 import { upsertSeries, extractTomeNumber } from "@/lib/series";
 
 const scanSchema = z.object({
@@ -51,11 +51,14 @@ export async function POST(req: Request) {
     );
   }
 
+  // Per-volume cover from OpenLibrary by ISBN when available, else series cover.
+  const volumeCover = (await probeIsbnCover(isbn)) ?? metadata.coverUrl;
+
   const series = await upsertSeries({
     title: metadata.seriesTitle ?? metadata.title,
     author: metadata.authors.join(", ") || null,
     publisher: metadata.publisher,
-    coverUrl: metadata.coverUrl,
+    coverUrl: metadata.coverUrl ?? volumeCover,
     summary: metadata.description,
   });
 
@@ -67,7 +70,7 @@ export async function POST(req: Request) {
         isbn,
         number: metadata.number ?? extractTomeNumber(metadata.title),
         title: metadata.title,
-        coverUrl: metadata.coverUrl,
+        coverUrl: volumeCover,
         source: "SCAN",
       },
       include: { series: true },

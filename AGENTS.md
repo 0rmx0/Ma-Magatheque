@@ -61,9 +61,12 @@ npm run db:studio           # interface Prisma
 
 - La route `POST /api/scan` interroge au runtime les API publiques **catalogue BnF (SRU,
   dépôt légal français — fiable pour les mangas édités en France)**, **Google Books** et
-  **OpenLibrary** pour les métadonnées d'un ISBN, en parallèle ; BnF est prioritaire et la
-  couverture est reprise de Google Books/OpenLibrary si BnF n'en a pas. Aucune clé API
-  n'est nécessaire ; ne pas en hardcoder.
+  **OpenLibrary** pour les métadonnées d'un ISBN, en parallèle ; BnF est prioritaire.
+  La couverture provient de Google Books / OpenLibrary, d'une sonde
+  `covers.openlibrary.org/b/isbn/<ISBN>-L.jpg` pour le tome, ou d'**AniList** (recherche par
+  titre) en dernier recours. Aucune clé API n'est nécessaire ; ne pas en hardcoder.
+- La page d'accueil liste les séries en grille de couvertures ou en liste (choix persisté
+  en localStorage) ; `/series/[id]` détaille une série avec ses tomes dans les deux modes.
 - Ne jamais exposer la base ou l'app publiquement : le port PostgreSQL reste bindé sur
   `127.0.0.1` dans `docker-compose.yml`.
 - Les ISBN sont normalisés en ISBN-13 (validation de la somme de contrôle) avant stockage.
