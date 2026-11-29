@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { lookupIsbn, probeIsbnCover } from "@/lib/isbn";
 import { searchByTitle } from "@/lib/search";
-import { extractTomeNumber } from "@/lib/series";
+import { extractTomeNumber, mergeDuplicateSeries } from "@/lib/series";
 
 const bodySchema = z.object({
   seriesId: z.string().cuid().optional(),
@@ -146,8 +146,12 @@ export async function POST(req: Request) {
     console.log(`[refresh] series="${series.title}" -> ok (${metadata.seriesTitle ?? metadata.title})`);
   }
 
+  // A refresh can rewrite series titles to their canonical form, which may
+  // reveal duplicates: merge them right away.
+  const dedupe = await mergeDuplicateSeries();
+
   console.log(
-    `[refresh] done: scanned=${volumes.length} updated=${updated} failed=${failed} byTitle=${byTitle} byTitleFailed=${byTitleFailed} seriesUpdated=${seriesUpdated} skipped=${skipped}`,
+    `[refresh] done: scanned=${volumes.length} updated=${updated} failed=${failed} byTitle=${byTitle} byTitleFailed=${byTitleFailed} seriesUpdated=${seriesUpdated} skipped=${skipped} deduped=${dedupe.merged}`,
   );
   return NextResponse.json({
     scanned: volumes.length,
@@ -157,5 +161,6 @@ export async function POST(req: Request) {
     byTitleFailed,
     seriesUpdated,
     skipped,
+    deduped: dedupe.merged,
   });
 }

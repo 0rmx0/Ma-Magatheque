@@ -48,6 +48,32 @@ export default function SettingsPanel({ version }: { version: string }) {
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
 
+  const [deduping, setDeduping] = useState(false);
+
+  async function dedupeSeries() {
+    setDeduping(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/series/dedupe", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage({ text: data.error ?? "Fusion impossible", error: true });
+        return;
+      }
+      setMessage({
+        text:
+          data.merged > 0
+            ? `${data.merged} doublon(s) de séries fusionnés (${data.groups} groupe(s) concerné(s)).`
+            : "Aucun doublon de série détecté.",
+      });
+      router.refresh();
+    } catch {
+      setMessage({ text: "Erreur réseau pendant la fusion", error: true });
+    } finally {
+      setDeduping(false);
+    }
+  }
+
   async function deleteLibrary() {
     if (confirmText !== "SUPPRIMER") return;
     setDeleting(true);
@@ -196,10 +222,19 @@ export default function SettingsPanel({ version }: { version: string }) {
           un ISBN afin de corriger ou compléter les données (titre, n° de tome, auteur, éditeur,
           résumé, couverture).
         </p>
-        <button className="btn" onClick={refreshMetadata} disabled={busy}>
-          {refreshing && <SpinnerIcon />}
-          {refreshing ? "Rafraîchissement en cours…" : "Rafraîchir les métadonnées"}
-        </button>
+        <div className="form-actions">
+          <button className="btn" onClick={refreshMetadata} disabled={busy}>
+            {refreshing && <SpinnerIcon />}
+            {refreshing ? "Rafraîchissement en cours…" : "Rafraîchir les métadonnées"}
+          </button>
+          <button className="btn" onClick={dedupeSeries} disabled={busy || deduping}>
+            {deduping ? "Fusion en cours…" : "Fusionner les doublons de séries"}
+          </button>
+        </div>
+        <p className="muted">
+          Le rafraîchissement peut révéler des séries en double (même titre) : ce bouton les fusionne
+          (tomes déplacés, tags et métadonnées conservés).
+        </p>
         <h2 style={{ marginTop: 16 }}>Zone de danger</h2>
         <p className="muted">
           Supprime définitivement toutes les séries et tous les tomes de la médiathèque. Pensez à
