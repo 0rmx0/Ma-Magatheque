@@ -405,3 +405,142 @@ a {
 .vol-card strong {
   font-size: 14px;
 }
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 20px 16px;
+  }
+
+  h1 {
+    font-size: 22px;
+  }
+
+  h2 {
+    font-size: 16px;
+  }
+
+  .app-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* Sticky toolbar: the scan/add actions stay reachable while scrolling. */
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 16px -16px;
+    padding: 10px 16px;
+    background: var(--canvas);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .toolbar > .btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 10px;
+    font-size: 13px;
+  }
+
+  .view-toggle {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .view-toggle .btn {
+    flex: 1;
+    min-height: 40px;
+  }
+
+  .grid,
+  .vol-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .card {
+    padding: 8px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+
+  .card h2 {
+    font-size: 13px;
+  }
+
+  .chip {
+    font-size: 11px;
+    padding: 2px 8px;
+  }
+
+  .panel {
+    padding: 16px;
+  }
+
+  .mode-switch {
+    width: 100%;
+  }
+
+  .mode-switch .btn {
+    flex: 1;
+    min-height: 40px;
+    padding: 8px 6px;
+    font-size: 13px;
+  }
+
+  .form-row {
+    gap: 8px;
+  }
+
+  /* 16px inputs prevent the iOS auto-zoom on focus. */
+  .input {
+    font-size: 16px;
+  }
+
+  .btn {
+    min-height: 44px;
+  }
+
+  .btn-danger {
+    min-height: 32px;
+  }
+
+  .series-header {
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .series-header .cover {
+    width: 120px;
+  }
+
+  .row {
+    gap: 12px;
+    padding: 10px 12px;
+  }
+
+  .row .chips {
+    display: none;
+  }
+
+  .thumb {
+    width: 40px;
+    height: 60px;
+  }
+
+  .scanner video {
+    max-width: 100%;
+  }
+
+  .scanner .btn {
+    width: 100%;
+  }
+}

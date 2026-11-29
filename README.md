@@ -23,6 +23,9 @@ Maquette UI (4 écrans : accueil couvertures/liste, détail série, panneau d'aj
 `design/ma-magatheque-ui.figcraft`, réalisée avec FigCraft (preset « Modern Obsidian Dark » :
 fond `#09090B`, cartes `#18181B`, accent indigo `#6366F1`, police Plus Jakarta Sans, rayons
 16/12px). Les tokens sont reflétés en variables CSS dans `app/globals.css`.
+L'interface est **responsive mobile-first** : grille de couvertures 2 colonnes, barre
+d'outils sticky avec boutons tactiles (44px), champs en 16px (pas de zoom iOS), en-tête de
+série compact sur `/series/[id]`.
 
 ## Stack
 
