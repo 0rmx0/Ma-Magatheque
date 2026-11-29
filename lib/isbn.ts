@@ -4,6 +4,7 @@ type IsbnMetadata = {
   title: string;
   seriesTitle?: string | null;
   number?: number | null;
+  totalVolumes?: number | null;
   authors: string[];
   publisher: string | null;
   description: string | null;
@@ -229,13 +230,20 @@ async function lookupSudoc(isbn: string): Promise<IsbnMetadata | null> {
   return parseUnimarcRecord(xml);
 }
 
+export type AniListInfo = {
+  coverUrl: string | null;
+  totalVolumes: number | null;
+};
+
 type AniListMedia = {
   title?: { romaji?: string | null; native?: string | null } | null;
+  volumes?: number | null;
   coverImage?: { extraLarge?: string | null; large?: string | null } | null;
 };
 
-// AniList has no ISBN index, so match by title; used only as a cover fallback.
-export async function lookupAniListCover(title: string): Promise<string | null> {
+// AniList has no ISBN index, so match by title; used as a cover fallback and
+// as the only source for the published volume count ("volumes").
+export async function lookupAniListInfo(title: string): Promise<AniListInfo | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
@@ -245,7 +253,7 @@ export async function lookupAniListCover(title: string): Promise<string | null> 
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({
         query:
-          "query ($search: String) { Page(perPage: 5) { media(search: $search, type: MANGA) { title { romaji native } coverImage { extraLarge large } } } }",
+          "query ($search: String) { Page(perPage: 5) { media(search: $search, type: MANGA) { title { romaji native } volumes coverImage { extraLarge large } } } }",
         variables: { search: title },
       }),
     });
@@ -259,7 +267,11 @@ export async function lookupAniListCover(title: string): Promise<string | null> 
         entry.title?.native?.toLowerCase() === wanted,
     );
     const pick = exact ?? media.find((entry) => entry.coverImage?.extraLarge ?? entry.coverImage?.large);
-    return pick?.coverImage?.extraLarge ?? pick?.coverImage?.large ?? null;
+    if (!pick) return null;
+    return {
+      coverUrl: pick.coverImage?.extraLarge ?? pick.coverImage?.large ?? null,
+      totalVolumes: pick.volumes && pick.volumes > 0 ? pick.volumes : null,
+    };
   } catch {
     return null;
   } finally {
@@ -287,6 +299,11 @@ export async function lookupIsbn(isbn: string): Promise<IsbnMetadata | null> {
   const primary = bnf ?? sudoc ?? google ?? openLibrary;
   if (!primary) return null;
   let coverUrl = primary.coverUrl ?? google?.coverUrl ?? openLibrary?.coverUrl ?? null;
-  if (!coverUrl) coverUrl = await lookupAniListCover(primary.title);
-  return { ...primary, coverUrl };
+  let totalVolumes = primary.totalVolumes ?? null;
+  if (!coverUrl || !totalVolumes) {
+    const aniList = await lookupAniListInfo(primary.seriesTitle ?? primary.title);
+    if (!coverUrl) coverUrl = aniList?.coverUrl ?? null;
+    if (!totalVolumes) totalVolumes = aniList?.totalVolumes ?? null;
+  }
+  return { ...primary, coverUrl, totalVolumes };
 }

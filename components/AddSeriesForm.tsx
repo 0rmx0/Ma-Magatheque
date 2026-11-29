@@ -10,6 +10,7 @@ export default function AddSeriesForm() {
   const router = useRouter();
   const [form, setForm] = useState(EMPTY);
   const [summary, setSummary] = useState("");
+  const [totalVolumes, setTotalVolumes] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -49,6 +50,7 @@ export default function AddSeriesForm() {
       coverUrl: result.coverUrl ?? "",
     });
     setSummary(result.description ?? "");
+    setTotalVolumes(result.totalVolumes ?? null);
     setResults([]);
   }
 
@@ -67,6 +69,7 @@ export default function AddSeriesForm() {
           coverUrl: form.coverUrl,
           summary: summary || undefined,
           tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+          totalVolumes: totalVolumes ?? undefined,
         }),
       });
       const data = await res.json();
@@ -76,6 +79,7 @@ export default function AddSeriesForm() {
       }
       setForm(EMPTY);
       setSummary("");
+      setTotalVolumes(null);
       router.refresh();
     } catch {
       setError("Erreur réseau");
@@ -171,7 +175,12 @@ export default function AddSeriesForm() {
                   {result.number ? ` — T${result.number}` : ""}
                 </strong>
                 <span className="muted">
-                  {[result.authors.join(", "), result.publisher, result.source]
+                  {[
+                    result.authors.join(", "),
+                    result.publisher,
+                    result.totalVolumes ? `${result.totalVolumes} tomes parus` : null,
+                    result.source,
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>

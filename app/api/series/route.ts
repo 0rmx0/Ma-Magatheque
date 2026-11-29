@@ -10,6 +10,7 @@ const createSeriesSchema = z.object({
   coverUrl: z.string().url().optional().or(z.literal("")),
   summary: z.string().optional(),
   tags: z.array(z.string()).max(20).optional(),
+  totalVolumes: z.number().int().positive().nullish(),
 });
 
 export async function GET() {
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
       coverUrl: parsed.data.coverUrl || null,
       summary: parsed.data.summary || null,
       tags: normalizeTags(parsed.data.tags ?? []),
+      totalVolumes: parsed.data.totalVolumes ?? null,
     },
     include: { volumes: true },
   });

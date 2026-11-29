@@ -3,7 +3,7 @@ import {
   fetchText,
   xmlUnescape,
   parseUnimarcRecord,
-  lookupAniListCover,
+  lookupAniListInfo,
   type IsbnMetadata,
 } from "@/lib/isbn";
 import { extractTomeNumber, normalizeTitle } from "@/lib/series";
@@ -189,6 +189,7 @@ async function searchAniList(query: string): Promise<TitleSearchResult[]> {
           title: romaji,
           seriesTitle: romaji,
           number: null,
+          totalVolumes: media.volumes && media.volumes > 0 ? media.volumes : null,
           authors,
           publisher: null,
           description: description || null,
@@ -248,10 +249,13 @@ export async function searchByTitle(query: string, maxResults = 10): Promise<Tit
     return (b.coverUrl ? 1 : 0) - (a.coverUrl ? 1 : 0);
   });
   const top = results.slice(0, maxResults);
-  // Cover fallback for the best matches that have none (BnF/Sudoc records).
+  // Cover / volume-count fallback via AniList for the best matches (BnF/Sudoc
+  // records have no cover and no published volume count).
   for (const result of top.slice(0, 3)) {
-    if (!result.coverUrl) {
-      result.coverUrl = await lookupAniListCover(result.seriesTitle ?? result.title);
+    if (!result.coverUrl || !result.totalVolumes) {
+      const info = await lookupAniListInfo(result.seriesTitle ?? result.title);
+      if (!result.coverUrl) result.coverUrl = info?.coverUrl ?? null;
+      if (!result.totalVolumes) result.totalVolumes = info?.totalVolumes ?? null;
     }
   }
   return top;

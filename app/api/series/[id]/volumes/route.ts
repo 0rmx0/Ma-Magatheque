@@ -78,6 +78,7 @@ export async function POST(req: Request, { params }: RouteContext) {
         publisher: series.publisher ?? matched.publisher,
         coverUrl: series.coverUrl ?? matched.coverUrl,
         summary: series.summary ?? matched.description,
+        totalVolumes: series.totalVolumes ?? matched.totalVolumes ?? null,
       },
     });
   }

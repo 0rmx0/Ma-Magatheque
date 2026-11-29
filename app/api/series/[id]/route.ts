@@ -7,6 +7,7 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 const updateSeriesSchema = z.object({
   tags: z.array(z.string()).max(20).optional(),
+  complete: z.boolean().optional(),
 });
 
 export async function GET(_req: Request, { params }: RouteContext) {
@@ -35,9 +36,12 @@ export async function PATCH(req: Request, { params }: RouteContext) {
   if (!existing) {
     return NextResponse.json({ error: "Série introuvable" }, { status: 404 });
   }
+  const data: { tags?: string[]; complete?: boolean } = {};
+  if (parsed.data.tags) data.tags = normalizeTags(parsed.data.tags);
+  if (parsed.data.complete !== undefined) data.complete = parsed.data.complete;
   const series = await prisma.series.update({
     where: { id },
-    data: parsed.data.tags ? { tags: normalizeTags(parsed.data.tags) } : {},
+    data,
     include: { volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] } },
   });
   return NextResponse.json({ series });
