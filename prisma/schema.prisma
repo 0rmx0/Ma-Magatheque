@@ -1,0 +1,39 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum VolumeSource {
+  MANUAL
+  SCAN
+  IMPORT
+}
+
+model Series {
+  id        String   @id @default(cuid())
+  title     String
+  author    String?
+  publisher String?
+  coverUrl  String?
+  summary   String?
+  tags      String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  volumes   Volume[]
+}
+
+model Volume {
+  id         String       @id @default(cuid())
+  series     Series       @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  seriesId   String
+  number     Int?
+  title      String?
+  isbn       String?      @unique
+  coverUrl   String?
+  source     VolumeSource @default(MANUAL)
+  acquiredAt DateTime     @default(now())
+}

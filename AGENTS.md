@@ -1,0 +1,95 @@
+# AGENTS.md — Ma Mangathèque
+
+Règles à respecter pour tout agent (ou développeur) qui travaille sur ce dépôt.
+
+## Objectif du projet
+
+Application web qui permet de lister tous les mangas que l'on possède. L'ajout d'un tome se
+fait de trois façons :
+
+1. **manuellement** (formulaire : n° de tome, ISBN, titre) ;
+2. **en scannant le code-barres** (EAN-13 / ISBN) via la caméra du navigateur, avec
+   récupération automatique des métadonnées ;
+3. **via un import** de fichier CSV ou JSON.
+
+Les données sont stockées dans une base **PostgreSQL**.
+
+## Stack
+
+- **Next.js 15 (App Router) + React 19 + TypeScript** (strict)
+- **Prisma** comme ORM, schéma dans `prisma/schema.prisma`
+- **PostgreSQL** en local via `docker-compose.yml` (bind `127.0.0.1` uniquement)
+- **@zxing/browser** pour le scan de code-barres côté navigateur
+- **PapaParse** pour le parsing CSV, **zod** pour la validation des entrées d'API
+
+## Arborescence
+
+```
+app/                  Pages (App Router) et routes API (app/api/**/route.ts)
+components/           Composants client ("use client" uniquement si nécessaire)
+lib/                  db.ts (client Prisma), isbn.ts (validation/lookup ISBN), series.ts (helpers)
+prisma/               schema.prisma
+```
+
+## Commandes
+
+```bash
+npm install                 # installe les deps + prisma generate (postinstall)
+cp .env.example .env        # puis ajuster DATABASE_URL si besoin
+npm run db:up               # démarre PostgreSQL (Docker, 127.0.0.1:5432)
+npm run db:migrate          # applique les migrations Prisma
+npm run dev                 # http://localhost:3000
+npm run typecheck           # tsc --noEmit
+npm run build               # build de production
+npm run db:studio           # interface Prisma
+```
+
+## Conventions de code
+
+- **Langue** : code, identifiants et commentaires en **anglais** ; interface et textes
+  utilisateur en **français**.
+- Composants serveur par défaut ; `"use client"` uniquement pour l'interactivité
+  (formulaires, scanner caméra).
+- Toute entrée d'API est validée avec **zod** avant usage.
+- Après chaque modification de `prisma/schema.prisma`, lancer `npm run db:migrate` et
+  committer la migration générée.
+- Ne pas ajouter de dépendance sans en discuter d'abord dans la PR.
+- Ne jamais committer de secret : `.env` et `.env*.local` sont ignorés (`*.env`).
+- Pas de commentaires inutiles dans le code.
+
+## Données externes et sécurité
+
+- La route `POST /api/scan` interroge au runtime les API publiques **catalogue BnF (SRU,
+  dépôt légal français — fiable pour les mangas édités en France)**, **Google Books** et
+  **OpenLibrary** pour les métadonnées d'un ISBN, en parallèle ; BnF est prioritaire.
+  La couverture provient de Google Books / OpenLibrary, d'une sonde
+  `covers.openlibrary.org/b/isbn/<ISBN>-L.jpg` pour le tome, ou d'**AniList** (recherche par
+  titre) en dernier recours. Aucune clé API n'est nécessaire ; ne pas en hardcoder.
+- La page d'accueil liste les séries en grille de couvertures ou en liste (choix persisté
+  en localStorage) ; `/series/[id]` détaille une série avec ses tomes dans les deux modes.
+  Chaque série a un bouton « Ajouter un tome » (saisie manuelle ou scan) ; `POST /api/scan`
+  accepte un `seriesId` optionnel pour rattacher le tome scanné à cette série même sans
+  métadonnées.
+- Ne jamais exposer la base ou l'app publiquement : le port PostgreSQL reste bindé sur
+  `127.0.0.1` dans `docker-compose.yml`.
+- Les ISBN sont normalisés en ISBN-13 (validation de la somme de contrôle) avant stockage.
+
+## Modèle de données
+
+- `Series` : une série de manga (titre, auteur, éditeur, couverture, résumé, tags).
+- `Volume` : un tome possédé, rattaché à une `Series`, avec `number`, `isbn` (unique),
+  `source` (`MANUAL` | `SCAN` | `IMPORT`).
+
+## Vérifications avant toute PR
+
+```bash
+npm run typecheck
+npm run build
+```
+
+Les deux doivent passer. Décrire dans la PR les commandes exécutées et le résultat.
+
+## Conventions de commit
+
+Messages courts, style conventionnel (`feat:`, `fix:`, `chore:`, `docs:`), en français ou
+en anglais. Une branche par sujet, PR vers `main`.

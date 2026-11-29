@@ -1,0 +1,54 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/db";
+import { normalizeTags } from "@/lib/series";
+
+type RouteContext = { params: Promise<{ id: string }> };
+
+const updateSeriesSchema = z.object({
+  tags: z.array(z.string()).max(20).optional(),
+});
+
+export async function GET(_req: Request, { params }: RouteContext) {
+  const { id } = await params;
+  const series = await prisma.series.findUnique({
+    where: { id },
+    include: { volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] } },
+  });
+  if (!series) {
+    return NextResponse.json({ error: "Série introuvable" }, { status: 404 });
+  }
+  return NextResponse.json({ series });
+}
+
+export async function PATCH(req: Request, { params }: RouteContext) {
+  const { id } = await params;
+  const body = await req.json().catch(() => null);
+  const parsed = updateSeriesSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Données invalides", details: parsed.error.flatten() },
+      { status: 400 },
+    );
+  }
+  const existing = await prisma.series.findUnique({ where: { id } });
+  if (!existing) {
+    return NextResponse.json({ error: "Série introuvable" }, { status: 404 });
+  }
+  const series = await prisma.series.update({
+    where: { id },
+    data: parsed.data.tags ? { tags: normalizeTags(parsed.data.tags) } : {},
+    include: { volumes: { orderBy: [{ number: "asc" }, { acquiredAt: "asc" }] } },
+  });
+  return NextResponse.json({ series });
+}
+
+export async function DELETE(_req: Request, { params }: RouteContext) {
+  const { id } = await params;
+  const existing = await prisma.series.findUnique({ where: { id } });
+  if (!existing) {
+    return NextResponse.json({ error: "Série introuvable" }, { status: 404 });
+  }
+  await prisma.series.delete({ where: { id } });
+  return NextResponse.json({ deleted: id });
+}
