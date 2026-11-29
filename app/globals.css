@@ -459,6 +459,12 @@ a {
   font-size: 14px;
 }
 
+.app-footer {
+  margin-top: 40px;
+  text-align: center;
+  font-size: 12px;
+}
+
 /* ---- Feedback toast (success / error animations) ---- */
 
 .toast {

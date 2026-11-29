@@ -91,6 +91,11 @@ npm run build
 
 Les deux doivent passer. Décrire dans la PR les commandes exécutées et le résultat.
 
+## Versionnage
+
+- Le numéro de version est le champ `version` de `package.json` (semver), affiché en pied de
+  page et dans le menu Paramètres. L'incrémenter à chaque livraison (feat → minor, fix → patch).
+
 ## Conventions de commit
 
 Messages courts, style conventionnel (`feat:`, `fix:`, `chore:`, `docs:`), en français ou

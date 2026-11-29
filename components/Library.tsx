@@ -16,7 +16,13 @@ type SeriesWithVolumes = Series & { volumes: Volume[] };
 
 type Panel = "series" | "scan" | "settings" | null;
 
-export default function Library({ series }: { series: SeriesWithVolumes[] }) {
+export default function Library({
+  series,
+  version,
+}: {
+  series: SeriesWithVolumes[];
+  version: string;
+}) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -146,7 +152,7 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
 
       {panel === "series" && <AddSeriesForm />}
       {panel === "scan" && <BarcodeScanner onScanned={handleScan} />}
-      {panel === "settings" && <SettingsPanel />}
+      {panel === "settings" && <SettingsPanel version={version} />}
 
       {series.length === 0 ? (
         <p className="muted">

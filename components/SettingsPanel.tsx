@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ImportPanel from "./ImportPanel";
 
-export default function SettingsPanel() {
+export default function SettingsPanel({ version }: { version: string }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -72,6 +72,7 @@ export default function SettingsPanel() {
     <>
       <div className="panel">
         <h2>Paramètres</h2>
+        <p className="muted">Ma Mangathèque — version {version}</p>
         <p className="muted">
           Sauvegarde toute la bibliothèque (séries, tomes, tags) dans un fichier JSON, ou restaure
           une sauvegarde précédente.
