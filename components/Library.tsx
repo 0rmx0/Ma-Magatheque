@@ -10,6 +10,7 @@ import AddVolumePanel from "./AddVolumePanel";
 import BarcodeScanner from "./BarcodeScanner";
 import SettingsPanel from "./SettingsPanel";
 import ViewToggle, { type ViewMode } from "./ViewToggle";
+import FeedbackToast, { type Toast } from "./FeedbackToast";
 
 type SeriesWithVolumes = Series & { volumes: Volume[] };
 
@@ -18,7 +19,7 @@ type Panel = "series" | "scan" | "settings" | null;
 export default function Library({ series }: { series: SeriesWithVolumes[] }) {
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [toast, setToast] = useState<Toast>(null);
   const [view, setView] = useState<ViewMode>("grid");
   const [query, setQuery] = useState("");
   const [activeTags, setActiveTags] = useState<string[]>([]);
@@ -34,7 +35,7 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
   }
 
   async function handleScan(code: string) {
-    setMessage(null);
+    setToast(null);
     try {
       const res = await fetch("/api/scan", {
         method: "POST",
@@ -43,17 +44,18 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
       });
       const data = await res.json();
       if (res.ok) {
-        setMessage({
+        setToast({
+          kind: "success",
           text: `Ajouté : ${data.volume.series.title}${
             data.volume.number ? ` — tome ${data.volume.number}` : ""
           }`,
         });
         router.refresh();
       } else {
-        setMessage({ text: data.error ?? "Scan impossible", error: true });
+        setToast({ kind: "error", text: data.error ?? "Scan impossible" });
       }
     } catch {
-      setMessage({ text: "Erreur réseau pendant le scan", error: true });
+      setToast({ kind: "error", text: "Erreur réseau pendant le scan" });
     }
   }
 
@@ -140,7 +142,7 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
         )}
       </div>
 
-      {message && <p className={`message${message.error ? " error" : ""}`}>{message.text}</p>}
+      <FeedbackToast toast={toast} onDone={() => setToast(null)} />
 
       {panel === "series" && <AddSeriesForm />}
       {panel === "scan" && <BarcodeScanner onScanned={handleScan} />}

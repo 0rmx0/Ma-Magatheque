@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="240" height="120" viewBox="0 0 240 120">
+  <title>Untitled-2</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <circle id="ok-circle" cx="60" cy="60" r="48" fill="none" stroke="#4ade80" stroke-width="8" stroke-miterlimit="10"/>
+    <polyline id="ok-check" points="36,62 54,80 86,42" fill="none" stroke="#4ade80" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle id="err-circle" cx="180" cy="60" r="48" fill="none" stroke="#f87171" stroke-width="8" stroke-miterlimit="10"/>
+    <line id="err-x1" x1="162" y1="42" x2="198" y2="78" fill="none" stroke="#f87171" stroke-width="10" stroke-linecap="round" stroke-miterlimit="10"/>
+    <line id="err-x2" x1="198" y1="42" x2="162" y2="78" fill="none" stroke="#f87171" stroke-width="10" stroke-linecap="round" stroke-miterlimit="10"/>
+  </g>
+</svg>
