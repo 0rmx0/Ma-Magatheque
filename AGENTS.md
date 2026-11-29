@@ -112,6 +112,23 @@ Les deux doivent passer. Décrire dans la PR les commandes exécutées et le ré
 - Le numéro de version est le champ `version` de `package.json` (semver), affiché en pied de
   page et dans le menu Paramètres. L'incrémenter à chaque livraison (feat → minor, fix → patch).
 
+## Déploiement
+
+- **Toujours déployer sur le serveur `192.168.3.17`** après chaque livraison mergée sur `main`
+  (la production n'est pas le poste local).
+- Procédure :
+  1. `rsync -az --delete` du dépôt vers `root@192.168.3.17:/opt/magatheque/` en excluant
+     `node_modules`, `.next`, `.git`, `.env` (le `.env` du serveur est conservé) ;
+  2. sur le serveur : `npm install` puis `npx prisma migrate deploy` ;
+  3. **builder en local** (`npm run build`) et rsync uniquement `.next/` vers le serveur —
+     le serveur n'a que 512 Mo de RAM, `next build` y fait OOM ;
+  4. `systemctl restart magatheque` (service systemd : `npm run start` sur `127.0.0.1:3000`,
+     nginx en reverse proxy HTTPS sur le port 443) ;
+  5. smoke test : `curl -k https://192.168.3.17/` (version en pied de page), `POST /api/mcp`
+     (`initialize`), `GET /api/series`.
+- La base de prod est le conteneur Docker `magatheque-db-1` du serveur (PostgreSQL bindé sur
+  `127.0.0.1:5432` là-bas) ; ne jamais l'exposer publiquement.
+
 ## Conventions de commit
 
 Messages courts, style conventionnel (`feat:`, `fix:`, `chore:`, `docs:`), en français ou
