@@ -20,12 +20,61 @@ function SpinnerIcon() {
   );
 }
 
+// Warning triangle; motion prototyped in EffectCraft
+// (design/library-delete-anim.ecproj), transcribed as CSS keyframes below.
+function DangerIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="danger-icon" aria-hidden="true">
+      <path
+        d="M12 3 L22 20 L2 20 Z"
+        fill="rgba(248,113,113,0.12)"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path d="M12 9.5 L12 14.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="12" cy="17.2" r="1.15" fill="currentColor" />
+    </svg>
+  );
+}
+
 export default function SettingsPanel({ version }: { version: string }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  async function deleteLibrary() {
+    if (confirmText !== "SUPPRIMER") return;
+    setDeleting(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/library", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "SUPPRIMER" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage({ text: data.error ?? "Suppression impossible", error: true });
+        return;
+      }
+      setMessage({
+        text: `Médiathèque supprimée : ${data.deleted.series} série(s), ${data.deleted.volumes} tome(s).`,
+      });
+      setConfirmOpen(false);
+      setConfirmText("");
+      router.refresh();
+    } catch {
+      setMessage({ text: "Erreur réseau pendant la suppression", error: true });
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   async function refreshMetadata() {
     setBusy(true);
@@ -151,6 +200,56 @@ export default function SettingsPanel({ version }: { version: string }) {
           {refreshing && <SpinnerIcon />}
           {refreshing ? "Rafraîchissement en cours…" : "Rafraîchir les métadonnées"}
         </button>
+        <h2 style={{ marginTop: 16 }}>Zone de danger</h2>
+        <p className="muted">
+          Supprime définitivement toutes les séries et tous les tomes de la médiathèque. Pensez à
+          télécharger une sauvegarde avant.
+        </p>
+        {!confirmOpen ? (
+          <button
+            className="btn btn-danger"
+            onClick={() => setConfirmOpen(true)}
+            disabled={busy}
+          >
+            Supprimer ma médiathèque
+          </button>
+        ) : (
+          <div className="danger-confirm" role="alert">
+            <DangerIcon />
+            <div className="danger-confirm-text">
+              <strong>Confirmer la suppression définitive ?</strong>
+              <p className="muted">
+                Tapez <code>SUPPRIMER</code> puis validez pour effacer toute la bibliothèque.
+              </p>
+              <input
+                className="input"
+                value={confirmText}
+                onChange={(e) => setConfirmText(e.target.value)}
+                placeholder="SUPPRIMER"
+                aria-label="Tapez SUPPRIMER pour confirmer"
+              />
+              <div className="form-actions">
+                <button
+                  className="btn btn-danger"
+                  onClick={deleteLibrary}
+                  disabled={deleting || confirmText !== "SUPPRIMER"}
+                >
+                  {deleting ? "Suppression…" : "Je confirme la suppression"}
+                </button>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    setConfirmOpen(false);
+                    setConfirmText("");
+                  }}
+                  disabled={deleting}
+                >
+                  Annuler
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
       <ImportPanel />
     </>
