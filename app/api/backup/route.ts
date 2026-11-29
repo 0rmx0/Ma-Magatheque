@@ -23,6 +23,7 @@ const backupSeriesSchema = z.object({
   coverUrl: z.string().nullish(),
   summary: z.string().nullish(),
   tags: z.array(z.string()).max(20).nullish(),
+  status: z.enum(["CONTINU", "STOP"]).nullish(),
   volumes: z.array(backupVolumeSchema).nullish(),
 });
 
@@ -46,6 +47,7 @@ export async function GET() {
       coverUrl: s.coverUrl,
       summary: s.summary,
       tags: s.tags,
+      status: s.status,
       volumes: s.volumes.map((v) => ({
         number: v.number,
         title: v.title,
@@ -111,6 +113,7 @@ export async function POST(req: Request) {
           coverUrl: series.coverUrl || null,
           summary: series.summary || null,
           tags: normalizeTags(series.tags ?? []),
+          status: series.status ?? null,
           volumes: {
             create: (series.volumes ?? []).map((v) => ({
               number: v.number ?? null,

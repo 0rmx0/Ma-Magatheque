@@ -1,3 +1,4 @@
+import type { SeriesStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 export type SeriesInput = {
@@ -7,6 +8,7 @@ export type SeriesInput = {
   coverUrl?: string | null;
   summary?: string | null;
   tags?: string[] | null;
+  status?: SeriesStatus | null;
 };
 
 export function normalizeTitle(title: string): string {
@@ -41,6 +43,7 @@ export async function upsertSeries(input: SeriesInput) {
         coverUrl: existing.coverUrl ?? input.coverUrl ?? null,
         summary: existing.summary ?? input.summary ?? null,
         tags: normalizeTags([...existing.tags, ...(input.tags ?? [])]),
+        status: existing.status ?? input.status ?? null,
       },
     });
   }
@@ -52,6 +55,7 @@ export async function upsertSeries(input: SeriesInput) {
       coverUrl: input.coverUrl ?? null,
       summary: input.summary ?? null,
       tags: normalizeTags(input.tags ?? []),
+      status: input.status ?? null,
     },
   });
 }

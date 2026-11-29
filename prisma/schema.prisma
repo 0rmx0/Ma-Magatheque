@@ -13,16 +13,22 @@ enum VolumeSource {
   IMPORT
 }
 
+enum SeriesStatus {
+  CONTINU
+  STOP
+}
+
 model Series {
-  id        String   @id @default(cuid())
+  id        String        @id @default(cuid())
   title     String
   author    String?
   publisher String?
   coverUrl  String?
   summary   String?
-  tags      String[] @default([])
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  tags      String[]      @default([])
+  status    SeriesStatus?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
   volumes   Volume[]
 }
 

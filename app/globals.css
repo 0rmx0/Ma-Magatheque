@@ -226,6 +226,26 @@ a {
   color: var(--tag-text);
 }
 
+.chip-status-continu {
+  background: #1e3a8a;
+  color: #93c5fd;
+}
+
+.chip-status-stop {
+  background: #450a0a;
+  color: #fca5a5;
+}
+
+.chip-complete {
+  background: var(--tag-bg);
+  color: var(--tag-text);
+}
+
+.chip-gaps {
+  background: #713f12;
+  color: #fde047;
+}
+
 .tag-form {
   display: flex;
   gap: 6px;

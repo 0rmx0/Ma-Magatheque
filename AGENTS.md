@@ -12,7 +12,9 @@ fait de trois façons :
    récupération automatique des métadonnées ;
 3. **via un import** de fichier CSV, JSON ou Excel (XLSX, contenu envoyé en base64 à
    `POST /api/import` avec `format: "xlsx"` ; parsing avec la lib `xlsx` dans `lib/xlsx.ts`,
-   une ligne de la feuille = une série avec la liste des tomes possédés).
+   une ligne de la feuille = une série avec la liste des tomes possédés : « 1>6 » = plage 1 à 6,
+   « 1-2-5 » = tomes 1, 2, 5, « Unique » = tome 1 ; colonnes « Volumes », « Manque », « FINI »
+   ignorées, « Continu/Stop » → `Series.status`).
 
 Les données sont stockées dans une base **PostgreSQL**.
 
@@ -80,7 +82,10 @@ npm run db:studio           # interface Prisma
 
 ## Modèle de données
 
-- `Series` : une série de manga (titre, auteur, éditeur, couverture, résumé, tags).
+- `Series` : une série de manga (titre, auteur, éditeur, couverture, résumé, tags, `status`
+  `CONTINU` | `STOP` — souhait de continuer la série, lu depuis la colonne « Continu/Stop » à
+  l'import XLSX ; affiché en badge avec « Trous »/« Complète » calculé depuis les tomes possédés
+  dans `lib/volumes.ts`).
 - `Volume` : un tome possédé, rattaché à une `Series`, avec `number`, `isbn` (unique),
   `source` (`MANUAL` | `SCAN` | `IMPORT`).
 

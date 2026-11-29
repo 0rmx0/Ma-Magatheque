@@ -105,6 +105,7 @@ export async function POST(req: Request) {
         publisher: row.publisher ?? null,
         coverUrl: row.coverUrl ?? null,
         tags: row.tags ?? null,
+        status: row.status ?? null,
       });
 
       if (!isbn && row.number) {
