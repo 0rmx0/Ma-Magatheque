@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import ImportPanel from "./ImportPanel";
 
 export default function SettingsPanel() {
   const router = useRouter();
@@ -68,32 +69,35 @@ export default function SettingsPanel() {
   }
 
   return (
-    <div className="panel">
-      <h2>Paramètres</h2>
-      <p className="muted">
-        Sauvegarde toute la bibliothèque (séries, tomes, tags) dans un fichier JSON, ou restaure
-        une sauvegarde précédente.
-      </p>
-      <div className="form-row">
-        <button className="btn btn-primary" onClick={downloadBackup} disabled={busy}>
-          Télécharger une sauvegarde
-        </button>
-        <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}>
-          Restaurer une sauvegarde…
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/json,.json"
-          style={{ display: "none" }}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) restore(file);
-            event.target.value = "";
-          }}
-        />
+    <>
+      <div className="panel">
+        <h2>Paramètres</h2>
+        <p className="muted">
+          Sauvegarde toute la bibliothèque (séries, tomes, tags) dans un fichier JSON, ou restaure
+          une sauvegarde précédente.
+        </p>
+        <div className="form-row">
+          <button className="btn btn-primary" onClick={downloadBackup} disabled={busy}>
+            Télécharger une sauvegarde
+          </button>
+          <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}>
+            Restaurer une sauvegarde…
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            style={{ display: "none" }}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) restore(file);
+              event.target.value = "";
+            }}
+          />
+        </div>
+        {message && <p className={`message${message.error ? " error" : ""}`}>{message.text}</p>}
       </div>
-      {message && <p className={`message${message.error ? " error" : ""}`}>{message.text}</p>}
-    </div>
+      <ImportPanel />
+    </>
   );
 }

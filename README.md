@@ -14,7 +14,8 @@ Application web pour lister tous les mangas que l'on possède.
   récupérées automatiquement (catalogue BnF en priorité, puis Google Books et OpenLibrary ;
   couverture via Google Books / OpenLibrary / AniList, et sonde OpenLibrary par ISBN pour la
   couverture du tome) et la série est créée ou complétée automatiquement.
-- **Import** de fichier CSV ou JSON pour ajouter des tomes en masse.
+- **Import** de fichier CSV ou JSON pour ajouter des tomes en masse (menu **Paramètres**, avec
+  la sauvegarde/restauration de la base).
 - Base de données **PostgreSQL**.
 
 ## Design
