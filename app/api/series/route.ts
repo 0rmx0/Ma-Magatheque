@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { normalizeTags } from "@/lib/series";
 
 const createSeriesSchema = z.object({
   title: z.string().min(1),
@@ -8,6 +9,7 @@ const createSeriesSchema = z.object({
   publisher: z.string().optional(),
   coverUrl: z.string().url().optional().or(z.literal("")),
   summary: z.string().optional(),
+  tags: z.array(z.string()).max(20).optional(),
 });
 
 export async function GET() {
@@ -34,6 +36,7 @@ export async function POST(req: Request) {
       publisher: parsed.data.publisher || null,
       coverUrl: parsed.data.coverUrl || null,
       summary: parsed.data.summary || null,
+      tags: normalizeTags(parsed.data.tags ?? []),
     },
     include: { volumes: true },
   });

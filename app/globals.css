@@ -137,6 +137,21 @@ h2 {
   font-size: 12px;
 }
 
+.chip-tag {
+  background: #1d3a2a;
+  color: #7ee2a8;
+}
+
+.tag-form {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.tag-form .input {
+  flex: 1;
+}
+
 .field {
   display: flex;
   flex-direction: column;

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Series, Volume } from "@prisma/client";
 import AddSeriesForm from "./AddSeriesForm";
+import AddTagForm from "./AddTagForm";
 import AddVolumeForm from "./AddVolumeForm";
 import BarcodeScanner from "./BarcodeScanner";
 import ImportPanel from "./ImportPanel";
@@ -108,6 +109,16 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
                   </span>
                 ))}
               </div>
+              {s.tags.length > 0 && (
+                <div className="chips">
+                  {s.tags.map((t) => (
+                    <span key={t} className="chip chip-tag">
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <AddTagForm seriesId={s.id} tags={s.tags} />
               <AddVolumeForm seriesId={s.id} />
               <button className="btn btn-danger" onClick={() => handleDelete(s.id)}>
                 Supprimer

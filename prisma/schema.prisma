@@ -20,6 +20,7 @@ model Series {
   publisher String?
   coverUrl  String?
   summary   String?
+  tags      String[] @default([])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   volumes   Volume[]

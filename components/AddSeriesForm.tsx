@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-const EMPTY = { title: "", author: "", publisher: "", coverUrl: "" };
+const EMPTY = { title: "", author: "", publisher: "", coverUrl: "", tags: "" };
 
 export default function AddSeriesForm() {
   const router = useRouter();
@@ -19,7 +19,13 @@ export default function AddSeriesForm() {
       const res = await fetch("/api/series", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          title: form.title,
+          author: form.author,
+          publisher: form.publisher,
+          coverUrl: form.coverUrl,
+          tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean),
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -75,6 +81,16 @@ export default function AddSeriesForm() {
             type="url"
             value={form.coverUrl}
             onChange={(e) => setForm({ ...form, coverUrl: e.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="series-tags">Tags (séparés par des virgules)</label>
+          <input
+            id="series-tags"
+            className="input"
+            value={form.tags}
+            onChange={(e) => setForm({ ...form, tags: e.target.value })}
+            placeholder="shonen, fantasy…"
           />
         </div>
       </div>
