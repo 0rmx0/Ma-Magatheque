@@ -281,5 +281,62 @@ export function createMcpServer(): McpServer {
     },
   );
 
+  server.registerTool(
+    "delete_volume",
+    {
+      title: "Supprimer un tome",
+      description:
+        "Supprime un tome de la bibliothèque : par « id » du tome, par « isbn », ou par « number » dans une série indiquée par « seriesId » ou « seriesTitle ».",
+      inputSchema: {
+        id: z.string().cuid().optional(),
+        isbn: z.string().optional(),
+        seriesId: z.string().cuid().optional(),
+        seriesTitle: z.string().optional(),
+        number: z.number().int().positive().optional(),
+      },
+    },
+    async ({ id, isbn: rawIsbn, seriesId, seriesTitle, number }) => {
+      let volume: (Volume & { series: { id: string; title: string } }) | null = null;
+
+      if (id) {
+        volume = await prisma.volume.findUnique({
+          where: { id },
+          include: { series: { select: { id: true, title: true } } },
+        });
+      } else if (rawIsbn) {
+        const isbn = normalizeIsbn(rawIsbn);
+        if (!isbn) return failure("ISBN invalide (somme de contrôle).");
+        volume = await prisma.volume.findUnique({
+          where: { isbn },
+          include: { series: { select: { id: true, title: true } } },
+        });
+      } else if (number && (seriesId || seriesTitle)) {
+        const series = seriesId
+          ? await prisma.series.findUnique({ where: { id: seriesId } })
+          : await prisma.series.findFirst({
+              where: { title: { equals: seriesTitle, mode: "insensitive" } },
+            });
+        if (!series) return failure("Série introuvable.");
+        volume = await prisma.volume.findFirst({
+          where: { seriesId: series.id, number },
+          include: { series: { select: { id: true, title: true } } },
+        });
+      } else {
+        return failure("Indiquez « id », ou « isbn », ou « number » avec « seriesId »/« seriesTitle ».");
+      }
+
+      if (!volume) return failure("Tome introuvable.");
+
+      await prisma.volume.delete({ where: { id: volume.id } });
+      console.log(
+        `[mcp] delete_volume id=${volume.id} series=${volume.seriesId} number=${volume.number ?? "?"}`,
+      );
+      return json({
+        deleted: serializeVolume(volume),
+        series: { id: volume.series.id, title: volume.series.title },
+      });
+    },
+  );
+
   return server;
 }

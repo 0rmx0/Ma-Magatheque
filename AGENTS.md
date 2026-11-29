@@ -56,6 +56,10 @@ npm run db:studio           # interface Prisma
 - Composants serveur par défaut ; `"use client"` uniquement pour l'interactivité
   (formulaires, scanner caméra).
 - Toute entrée d'API est validée avec **zod** avant usage.
+- **Parité site ↔ MCP** : toute fonctionnalité exposée sur le site (UI et/ou route API)
+  doit aussi être disponible comme outil MCP dans `lib/mcp/server.ts`, et réciproquement
+  (ex. suppression d'un tome : bouton sur la page série + `DELETE /api/volumes/[id]` +
+  outil `delete_volume`).
 - Après chaque modification de `prisma/schema.prisma`, lancer `npm run db:migrate` et
   committer la migration générée.
 - Ne pas ajouter de dépendance sans en discuter d'abord dans la PR.
