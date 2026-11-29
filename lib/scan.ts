@@ -1,6 +1,7 @@
 import { Prisma, type Series, type Volume } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { normalizeIsbn, lookupIsbn, probeIsbnCover } from "@/lib/isbn";
+import { normalizeIsbn, probeIsbnCover } from "@/lib/isbn";
+import { lookupIsbnWithFansites } from "@/lib/search";
 import { upsertSeries, extractTomeNumber } from "@/lib/series";
 
 export type ScanResult =
@@ -53,7 +54,7 @@ export async function scanIsbn(rawIsbn: string, seriesId?: string): Promise<Scan
     return { ok: false, status: 404, error: "Série introuvable" };
   }
 
-  const metadata = await lookupIsbn(isbn);
+  const metadata = await lookupIsbnWithFansites(isbn);
 
   // Per-volume cover from OpenLibrary by ISBN when available, else series cover.
   const volumeCover = (await probeIsbnCover(isbn)) ?? metadata?.coverUrl ?? null;

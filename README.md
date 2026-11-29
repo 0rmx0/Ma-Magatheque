@@ -14,8 +14,9 @@ Application web pour lister tous les mangas que l'on possède.
   code-barres rattaché à cette série (`POST /api/scan` avec `seriesId`).
 - **Scan de code-barres** (EAN-13 / ISBN) via la caméra **ou saisi manuellement** dans le
   panneau de scan : les métadonnées du tome sont
-  récupérées automatiquement (catalogue BnF en priorité, puis Google Books et OpenLibrary ;
-  couverture via Google Books / OpenLibrary / AniList, et sonde OpenLibrary par ISBN pour la
+  récupérées automatiquement (catalogue BnF en priorité, puis Sudoc, Google Books et
+  OpenLibrary ; en dernier recours Nautiljon et Manga-News ; couverture via Google Books /
+  OpenLibrary / AniList / Nautiljon / Manga-News, et sonde OpenLibrary par ISBN pour la
   couverture du tome) et la série est créée ou complétée automatiquement.
 - **Import** de fichier CSV, JSON ou Excel (`.xlsx`) pour ajouter des tomes en masse (menu
   **Paramètres**, avec la sauvegarde/restauration de la base). Les séries importées affichent

@@ -31,7 +31,7 @@ Les données sont stockées dans une base **PostgreSQL**.
 ```
 app/                  Pages (App Router) et routes API (app/api/**/route.ts)
 components/           Composants client ("use client" uniquement si nécessaire)
-lib/                  db.ts (client Prisma), isbn.ts (validation/lookup ISBN), series.ts (helpers)
+lib/                  db.ts (client Prisma), isbn.ts (validation/lookup ISBN), fansites.ts (scraping Nautiljon / Manga-News), series.ts (helpers)
 prisma/               schema.prisma
 ```
 
@@ -44,6 +44,7 @@ npm run db:up               # démarre PostgreSQL (Docker, 127.0.0.1:5432)
 npm run db:migrate          # applique les migrations Prisma
 npm run dev                 # http://localhost:3000
 npm run typecheck           # tsc --noEmit
+npm test                    # tests unitaires des parseurs (node --test, Node 22+)
 npm run build               # build de production
 npm run db:studio           # interface Prisma
 ```
@@ -71,6 +72,14 @@ npm run db:studio           # interface Prisma
   La couverture provient de Google Books / OpenLibrary, d'une sonde
   `covers.openlibrary.org/b/isbn/<ISBN>-L.jpg` pour le tome, ou d'**AniList** (recherche par
   titre) en dernier recours. Aucune clé API n'est nécessaire ; ne pas en hardcoder.
+- **Nautiljon** et **Manga-News** servent de sources complémentaires via scraping HTML (pas
+  d'API publique) dans `lib/fansites.ts` : recherche par titre (`/mangas/?q=…` et
+  `/index.php/recherche/?q=…&t=16`) intégrée à `searchByTitle` (après BnF/Sudoc), et lookup
+  ISBN de dernier recours (`lookupIsbnWithFansites`, l'index plein texte de Nautiljon
+  contient les EAN des tomes). Les requêtes envoyent un User-Agent navigateur ; Nautiljon
+  est derrière Cloudflare, donc ces sources échouent silencieusement (null) si le site
+  bloque — les parseurs sont purement regex et testés dans `tests/fansites.test.ts`
+  (`npm test`, Node 22+ strip-types, `tests/` exclu du tsconfig).
 - La page d'accueil liste les séries en grille de couvertures ou en liste (choix persisté
   en localStorage) ; `/series/[id]` détaille une série avec ses tomes dans les deux modes.
   Chaque série a un bouton « Ajouter un tome » (saisie manuelle ou scan) ; `POST /api/scan`
