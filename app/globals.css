@@ -339,6 +339,11 @@ a {
   white-space: nowrap;
 }
 
+.metadata-current {
+  font-size: 13px;
+  margin: 4px 0 12px;
+}
+
 .message {
   padding: 10px 14px;
   border-radius: var(--radius-btn);
