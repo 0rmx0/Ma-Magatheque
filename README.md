@@ -5,7 +5,9 @@ Application web pour lister tous les mangas que l'on possède.
 ## Fonctionnalités
 
 - **Liste des séries et des tomes possédés** (page d'accueil), affichable en grille de
-  couvertures ou en liste (choix mémorisé). Un clic sur une série ouvre sa page dédiée
+  couvertures ou en liste (choix mémorisé), avec **champ de recherche** (titre/auteur/éditeur,
+  insensible aux accents) et **filtre par tag** (multi-sélection) ; les tags sont visibles aussi
+  dans la vue liste. Un clic sur une série ouvre sa page dédiée
   (`/series/[id]`) où les tomes s'affichent aussi en couvertures ou en liste.
 - **Ajout d'un tome par série** via le bouton « Ajouter un tome » de chaque série (carte
   d'accueil ou page `/series/[id]`) : saisie manuelle (n°, ISBN, titre) ou scan de

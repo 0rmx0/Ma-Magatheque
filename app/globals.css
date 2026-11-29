@@ -335,6 +335,43 @@ a {
   margin-top: 8px;
 }
 
+.filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 20px;
+}
+
+.search-input {
+  max-width: 420px;
+}
+
+.filter-tags {
+  gap: 6px;
+}
+
+.chip-filter {
+  cursor: pointer;
+  border: none;
+  font-family: inherit;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.chip-filter:hover {
+  color: var(--text);
+}
+
+.chip-filter.active {
+  background: var(--brand);
+  color: #fff;
+}
+
+.row-tags {
+  margin-top: 4px;
+}
+
 .list-rows {
   display: flex;
   flex-direction: column;
@@ -525,10 +562,16 @@ a {
   .row {
     gap: 12px;
     padding: 10px 12px;
+    flex-wrap: wrap;
   }
 
-  .row .chips {
+  /* Tags stay visible in list rows on mobile; only the volume chips collapse. */
+  .row .row-volumes {
     display: none;
+  }
+
+  .search-input {
+    max-width: 100%;
   }
 
   .thumb {

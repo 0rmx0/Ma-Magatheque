@@ -20,6 +20,8 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
   const [panel, setPanel] = useState<Panel>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [view, setView] = useState<ViewMode>("grid");
+  const [query, setQuery] = useState("");
+  const [activeTags, setActiveTags] = useState<string[]>([]);
 
   useEffect(() => {
     const saved = localStorage.getItem("series-view");
@@ -63,12 +65,40 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
 
   const totalVolumes = series.reduce((acc, s) => acc + s.volumes.length, 0);
 
+  const normalizeText = (value: string) =>
+    value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+  const allTags = [...new Set(series.flatMap((s) => s.tags))].sort((a, b) =>
+    a.localeCompare(b, "fr"),
+  );
+
+  const q = normalizeText(query.trim());
+  const filtered = series.filter((s) => {
+    if (activeTags.length > 0) {
+      const tags = s.tags.map((t) => t.toLowerCase());
+      if (!activeTags.every((t) => tags.includes(t.toLowerCase()))) return false;
+    }
+    if (!q) return true;
+    return (
+      normalizeText(s.title).includes(q) ||
+      (s.author?.toLowerCase() ?? "").includes(q) ||
+      (s.publisher?.toLowerCase() ?? "").includes(q)
+    );
+  });
+  const filteredVolumes = filtered.reduce((acc, s) => acc + s.volumes.length, 0);
+
+  function toggleTag(tag: string) {
+    setActiveTags((prev) =>
+      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
+    );
+  }
+
   return (
     <main className="container">
       <header className="app-header">
         <h1>Ma Mangathèque</h1>
         <p className="muted">
-          {series.length} série(s) · {totalVolumes} tome(s)
+          {filtered.length} série(s) · {filteredVolumes} tome(s)
         </p>
       </header>
 
@@ -85,6 +115,31 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
         <ViewToggle value={view} onChange={changeView} />
       </div>
 
+      <div className="filters">
+        <input
+          className="input search-input"
+          type="search"
+          placeholder="Rechercher un titre, un auteur, un éditeur…"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          aria-label="Rechercher"
+        />
+        {allTags.length > 0 && (
+          <div className="chips filter-tags" role="group" aria-label="Filtrer par tag">
+            {allTags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                className={`chip chip-tag chip-filter${activeTags.includes(tag) ? " active" : ""}`}
+                onClick={() => toggleTag(tag)}
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {message && <p className={`message${message.error ? " error" : ""}`}>{message.text}</p>}
 
       {panel === "series" && <AddSeriesForm />}
@@ -96,9 +151,11 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
           Aucun manga pour l&apos;instant. Ajoute une série, scanne un code-barres ou importe un
           fichier depuis le menu Paramètres.
         </p>
+      ) : filtered.length === 0 ? (
+        <p className="muted">Aucune série ne correspond à la recherche.</p>
       ) : view === "grid" ? (
         <div className="grid">
-          {series.map((s) => (
+          {filtered.map((s) => (
             <article key={s.id} className="card">
               <Link href={`/series/${s.id}`} className="card-link">
                 {s.coverUrl ? (
@@ -145,7 +202,7 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
         </div>
       ) : (
         <div className="list-rows">
-          {series.map((s) => (
+          {filtered.map((s) => (
             <Link key={s.id} href={`/series/${s.id}`} className="row">
               {s.coverUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -160,8 +217,17 @@ export default function Library({ series }: { series: SeriesWithVolumes[] }) {
                   {s.author || s.publisher ? " · " : ""}
                   {s.volumes.length} tome(s)
                 </span>
+                {s.tags.length > 0 && (
+                  <span className="chips row-tags">
+                    {s.tags.map((t) => (
+                      <span key={t} className="chip chip-tag">
+                        {t}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </div>
-              <div className="chips">
+              <div className="chips row-volumes">
                 {s.volumes.map((v) => (
                   <span key={v.id} className="chip">
                     {v.number ? `T${v.number}` : "T?"}
