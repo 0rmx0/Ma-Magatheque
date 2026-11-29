@@ -4,14 +4,32 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ImportPanel from "./ImportPanel";
 
+// Spinner icon drawn in VectorCraft (design/icons-refresh.svg), rotation
+// prototyped in EffectCraft (design/refresh-anim.ecproj), animated in CSS.
+function SpinnerIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="spin-icon" aria-hidden="true">
+      <path
+        d="M12 2 A10 10 0 1 1 2 12"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export default function SettingsPanel({ version }: { version: string }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   async function refreshMetadata() {
     setBusy(true);
+    setRefreshing(true);
     setMessage(null);
     try {
       const res = await fetch("/api/metadata/refresh", {
@@ -32,6 +50,7 @@ export default function SettingsPanel({ version }: { version: string }) {
       setMessage({ text: "Erreur réseau pendant le rafraîchissement", error: true });
     } finally {
       setBusy(false);
+      setRefreshing(false);
     }
   }
 
@@ -129,7 +148,8 @@ export default function SettingsPanel({ version }: { version: string }) {
           résumé, couverture).
         </p>
         <button className="btn" onClick={refreshMetadata} disabled={busy}>
-          Rafraîchir les métadonnées
+          {refreshing && <SpinnerIcon />}
+          {refreshing ? "Rafraîchissement en cours…" : "Rafraîchir les métadonnées"}
         </button>
       </div>
       <ImportPanel />
