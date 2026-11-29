@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import NavBar from "@/components/NavBar";
+import AppFooter from "@/components/AppFooter";
 
 export const metadata: Metadata = {
   title: "Ma Mangathèque",
@@ -17,7 +19,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <NavBar />
+        <AppFooter />
+      </body>
     </html>
   );
 }

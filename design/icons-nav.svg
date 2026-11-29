@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="24" height="24" viewBox="0 0 24 24">
+  <title>Untitled-2</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <polyline id="home" points="4,11 12,4 20,11" fill="none" stroke="#e4e4e7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M6 10.5 L6 19 C6 19.552 6.448 20 7 20 L17 20 C17.552 20 18 19.552 18 19 L18 10.5" fill="none" stroke="#e4e4e7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="10,20 10,14 14,14 14,20" fill="none" stroke="#e4e4e7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="plus" d="M12 5 L12 19 M5 12 L19 12" fill="none" stroke="#e4e4e7" stroke-width="2" stroke-linecap="round" stroke-miterlimit="10"/>
+    <circle id="gear" cx="12" cy="12" r="3.5" fill="none" stroke="#e4e4e7" stroke-width="2" stroke-miterlimit="10"/>
+    <path d="M12 2.5 L12 5 M12 19 L12 21.5 M2.5 12 L5 12 M19 12 L21.5 12 M5.3 5.3 L7 7 M17 17 L18.7 18.7 M18.7 5.3 L17 7 M7 17 L5.3 18.7" fill="none" stroke="#e4e4e7" stroke-width="2" stroke-linecap="round" stroke-miterlimit="10"/>
+  </g>
+</svg>
