@@ -10,6 +10,11 @@ const scanSchema = z.object({
   seriesId: z.string().cuid().optional(),
 });
 
+// Log every scan attempt (with the ISBN) so failures are diagnosable in journalctl.
+function logScan(isbn: string | null, outcome: string) {
+  console.log(`[scan] isbn=${isbn ?? "?"} -> ${outcome}`);
+}
+
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const parsed = scanSchema.safeParse(body);
@@ -19,11 +24,13 @@ export async function POST(req: Request) {
 
   const isbn = normalizeIsbn(parsed.data.isbn);
   if (!isbn) {
+    logScan(parsed.data.isbn, "400 bad-checksum");
     return NextResponse.json({ error: "ISBN invalide (somme de contrôle)" }, { status: 400 });
   }
 
   // Book EAN-13 codes always use the 978/979 Bookland prefix.
   if (!/^97[89]/.test(isbn)) {
+    logScan(isbn, "404 not-a-book-ean");
     return NextResponse.json(
       { error: `Ce code-barres (${isbn}) n'est pas un ISBN de livre (préfixe 978/979 attendu).` },
       { status: 404 },
@@ -35,6 +42,7 @@ export async function POST(req: Request) {
     include: { series: true },
   });
   if (existing) {
+    logScan(isbn, `409 duplicate (${existing.series.title})`);
     return NextResponse.json(
       {
         error: `Ce tome est déjà dans la bibliothèque : ${existing.series.title}`,
@@ -50,6 +58,7 @@ export async function POST(req: Request) {
     ? await prisma.series.findUnique({ where: { id: parsed.data.seriesId } })
     : null;
   if (parsed.data.seriesId && !targetSeries) {
+    logScan(isbn, "404 unknown-series");
     return NextResponse.json({ error: "Série introuvable" }, { status: 404 });
   }
 
@@ -71,6 +80,7 @@ export async function POST(req: Request) {
     });
   } else {
     if (!metadata) {
+      logScan(isbn, "404 no-metadata");
       return NextResponse.json(
         { error: `Aucune métadonnée trouvée pour l'ISBN ${isbn}.` },
         { status: 404 },
@@ -100,6 +110,7 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      logScan(isbn, `409 duplicate-race (${series.title})`);
       return NextResponse.json(
         { error: `Ce tome est déjà dans la bibliothèque : ${series.title}` },
         { status: 409 },
@@ -108,5 +119,6 @@ export async function POST(req: Request) {
     throw err;
   }
 
+  logScan(isbn, `201 added T${volume.number ?? "?"} to ${series.title}`);
   return NextResponse.json({ series, volume }, { status: 201 });
 }

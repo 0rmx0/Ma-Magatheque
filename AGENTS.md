@@ -60,8 +60,10 @@ npm run db:studio           # interface Prisma
 ## Données externes et sécurité
 
 - La route `POST /api/scan` interroge au runtime les API publiques **catalogue BnF (SRU,
-  dépôt légal français — fiable pour les mangas édités en France)**, **Google Books** et
-  **OpenLibrary** pour les métadonnées d'un ISBN, en parallèle ; BnF est prioritaire.
+  index `bib.ean` puis `bib.anywhere` — dépôt légal français, fiable pour les mangas édités en
+  France)**, **Sudoc** (`isbn2ppn` puis notice UNIMARC), **Google Books** et **OpenLibrary** pour
+  les métadonnées d'un ISBN, en parallèle ; BnF est prioritaire, puis Sudoc. Chaque tentative
+  est loguée (`[scan] isbn=… -> …`) dans journalctl.
   La couverture provient de Google Books / OpenLibrary, d'une sonde
   `covers.openlibrary.org/b/isbn/<ISBN>-L.jpg` pour le tome, ou d'**AniList** (recherche par
   titre) en dernier recours. Aucune clé API n'est nécessaire ; ne pas en hardcoder.

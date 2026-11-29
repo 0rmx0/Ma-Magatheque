@@ -162,51 +162,69 @@ function subfieldValue(fields: MarcSubfield[][], code: string): string | null {
   return null;
 }
 
+// Shared UNIMARC parser (BnF and Sudoc both serve UNIMARC). The volume number
+// lives in 225 $v (series), else 200 $h ("Vol. 1"), else 461 $v.
+function parseUnimarcRecord(record: string): IsbnMetadata | null {
+  const titleFields = marcFields(record, "200");
+  const title = subfieldValue(titleFields, "a");
+  if (!title) return null;
+  const subtitle = subfieldValue(titleFields, "e");
+  const seriesFields = marcFields(record, "225");
+  const series = seriesFields.find((field) => field.some((sub) => sub.code === "v" && sub.value));
+  const numberSource =
+    (series ? subfieldValue([series], "v") : null) ??
+    subfieldValue(titleFields, "h") ??
+    subfieldValue(marcFields(record, "461"), "v");
+  const numberDigits = numberSource?.match(/\d+/);
+  const parsedNumber = numberDigits ? Number(numberDigits[0]) : NaN;
+  const authors = ["700", "701", "702"]
+    .flatMap((tag) => marcFields(record, tag))
+    .map((field) => {
+      const last = subfieldValue([field], "a") ?? "";
+      const first = subfieldValue([field], "b") ?? "";
+      return first ? `${first} ${last}`.trim() : last;
+    })
+    .filter((author) => author);
+  return {
+    title: subtitle ? `${title} : ${subtitle}` : title,
+    seriesTitle: series ? subfieldValue([series], "a") : null,
+    number: Number.isInteger(parsedNumber) ? parsedNumber : null,
+    authors,
+    publisher: subfieldValue(marcFields(record, "210"), "c"),
+    description: subfieldValue(marcFields(record, "330"), "a"),
+    coverUrl: null,
+  };
+}
+
 // BnF catalogue SRU: covers the French legal deposit, so French manga editions
 // (Glénat, Kana, Pika, ...) are reliably present even when Google Books and
-// OpenLibrary miss them. UNIMARC gives the series (225) and volume number (225 $v).
+// OpenLibrary miss them. Try the dedicated EAN index first, then anywhere.
 async function lookupBnf(isbn: string): Promise<IsbnMetadata | null> {
-  const query = encodeURIComponent(`bib.anywhere all "${isbn}"`);
-  const xml = await fetchText(
-    `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=${query}&recordSchema=unimarcxchange&maximumRecords=5`,
-  );
-  if (!xml) return null;
-  const recordRe = /<[^>]*recordData[^>]*>([\s\S]*?)<\/[^>]*recordData>/g;
-  let recordMatch: RegExpExecArray | null;
-  while ((recordMatch = recordRe.exec(xml)) !== null) {
-    const record = recordMatch[1];
-    const titleFields = marcFields(record, "200");
-    const title = subfieldValue(titleFields, "a");
-    if (!title) continue;
-    const subtitle = subfieldValue(titleFields, "e");
-    const seriesFields = marcFields(record, "225");
-    const series = seriesFields.find((field) => field.some((sub) => sub.code === "v" && sub.value));
-    // Volume number lives in 225 $v (series), else 200 $h ("Vol. 1"), else 461 $v.
-    const numberSource =
-      (series ? subfieldValue([series], "v") : null) ??
-      subfieldValue(titleFields, "h") ??
-      subfieldValue(marcFields(record, "461"), "v");
-    const numberDigits = numberSource?.match(/\d+/);
-    const parsedNumber = numberDigits ? Number(numberDigits[0]) : NaN;
-    const authors = ["700", "701", "702"]
-      .flatMap((tag) => marcFields(record, tag))
-      .map((field) => {
-        const last = subfieldValue([field], "a") ?? "";
-        const first = subfieldValue([field], "b") ?? "";
-        return first ? `${first} ${last}`.trim() : last;
-      })
-      .filter((author) => author);
-    return {
-      title: subtitle ? `${title} : ${subtitle}` : title,
-      seriesTitle: series ? subfieldValue([series], "a") : null,
-      number: Number.isInteger(parsedNumber) ? parsedNumber : null,
-      authors,
-      publisher: subfieldValue(marcFields(record, "210"), "c"),
-      description: subfieldValue(marcFields(record, "330"), "a"),
-      coverUrl: null,
-    };
+  for (const index of ["bib.ean", "bib.anywhere"]) {
+    const query = encodeURIComponent(`${index} all "${isbn}"`);
+    const xml = await fetchText(
+      `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&query=${query}&recordSchema=unimarcxchange&maximumRecords=5`,
+    );
+    if (!xml) continue;
+    const recordRe = /<[^>]*recordData[^>]*>([\s\S]*?)<\/[^>]*recordData>/g;
+    let recordMatch: RegExpExecArray | null;
+    while ((recordMatch = recordRe.exec(xml)) !== null) {
+      const metadata = parseUnimarcRecord(recordMatch[1]);
+      if (metadata) return metadata;
+    }
   }
   return null;
+}
+
+// Sudoc (French university libraries union catalogue): isbn2ppn maps the ISBN
+// to a record id, then the UNIMARC XML of that record is parsed like BnF's.
+async function lookupSudoc(isbn: string): Promise<IsbnMetadata | null> {
+  const mapXml = await fetchText(`https://www.sudoc.fr/services/isbn2ppn/${isbn}`);
+  const ppn = mapXml?.match(/<ppn>(\d+)<\/ppn>/)?.[1];
+  if (!ppn) return null;
+  const xml = await fetchText(`https://www.sudoc.fr/${ppn}.xml`);
+  if (!xml) return null;
+  return parseUnimarcRecord(xml);
 }
 
 type AniListMedia = {
@@ -258,12 +276,13 @@ export async function probeIsbnCover(isbn: string): Promise<string | null> {
 }
 
 export async function lookupIsbn(isbn: string): Promise<IsbnMetadata | null> {
-  const [google, openLibrary, bnf] = await Promise.all([
+  const [google, openLibrary, bnf, sudoc] = await Promise.all([
     lookupGoogleBooks(isbn),
     lookupOpenLibrary(isbn),
     lookupBnf(isbn),
+    lookupSudoc(isbn),
   ]);
-  const primary = bnf ?? google ?? openLibrary;
+  const primary = bnf ?? sudoc ?? google ?? openLibrary;
   if (!primary) return null;
   let coverUrl = primary.coverUrl ?? google?.coverUrl ?? openLibrary?.coverUrl ?? null;
   if (!coverUrl) coverUrl = await lookupAniListCover(primary.title);
