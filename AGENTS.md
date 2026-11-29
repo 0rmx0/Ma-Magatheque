@@ -68,7 +68,7 @@ npm run db:studio           # interface Prisma
 
 ## Modèle de données
 
-- `Series` : une série de manga (titre, auteur, éditeur, couverture, résumé).
+- `Series` : une série de manga (titre, auteur, éditeur, couverture, résumé, tags).
 - `Volume` : un tome possédé, rattaché à une `Series`, avec `number`, `isbn` (unique),
   `source` (`MANUAL` | `SCAN` | `IMPORT`).
 

@@ -48,8 +48,9 @@ npm run dev          # http://localhost:3000
 | Méthode | Route | Description |
 | --- | --- | --- |
 | `GET` | `/api/series` | liste les séries avec leurs tomes |
-| `POST` | `/api/series` | crée une série |
+| `POST` | `/api/series` | crée une série (champ `tags` optionnel : tableau de chaînes) |
 | `GET` | `/api/series/[id]` | détail d'une série |
+| `PATCH` | `/api/series/[id]` | met à jour les tags d'une série (`{ "tags": ["shonen", …] }`) |
 | `DELETE` | `/api/series/[id]` | supprime une série et ses tomes |
 | `POST` | `/api/series/[id]/volumes` | ajoute un tome manuellement à une série |
 | `POST` | `/api/scan` | `{ "isbn": "..." }` → lookup métadonnées + ajout du tome |
