@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import VolumeList from "@/components/VolumeList";
 import AddVolumePanel from "@/components/AddVolumePanel";
 import AppFooter from "@/components/AppFooter";
+import SeriesBadges from "@/components/SeriesBadges";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export default async function SeriesPage({ params }: { params: Promise<{ id: str
               {series.publisher ? ` · ${series.publisher}` : ""}
             </p>
           )}
+          <SeriesBadges status={series.status} volumes={series.volumes} />
           {series.summary && <p>{series.summary}</p>}
           {series.tags.length > 0 && (
             <div className="chips">

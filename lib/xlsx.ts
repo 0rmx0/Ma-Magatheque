@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import type { SeriesStatus } from "@prisma/client";
 
 export type ImportRow = {
   series: string;
@@ -9,6 +10,7 @@ export type ImportRow = {
   title?: string;
   coverUrl?: string;
   tags?: string[];
+  status?: SeriesStatus;
 };
 
 const SERIES_HEADERS = ["titre manga", "manga", "serie", "series", "nom", "titre serie"];
@@ -30,6 +32,7 @@ const OWNED_HEADERS = [
   "collection",
   "tomes",
 ];
+const STATUS_HEADERS = ["continu stop", "continu", "stop", "statut", "status", "suivi"];
 const TAG_FIELDS: Record<string, RowField> = {
   type: "type",
   genre: "genre",
@@ -50,6 +53,7 @@ type RowField =
   | "cover"
   | "number"
   | "owned"
+  | "status"
   | "type"
   | "genre"
   | "theme"
@@ -74,6 +78,7 @@ function fieldForHeader(header: string): RowField | null {
   if (COVER_HEADERS.includes(header)) return "cover";
   if (NUMBER_HEADERS.includes(header)) return "number";
   if (OWNED_HEADERS.includes(header)) return "owned";
+  if (STATUS_HEADERS.includes(header)) return "status";
   return TAG_FIELDS[header] ?? null;
 }
 
@@ -91,10 +96,31 @@ function parsePositiveInt(raw: string | undefined): number | undefined {
 
 export function expandVolumeNumbers(raw: string): number[] {
   if (/unique|one.?shot/i.test(raw)) return [1];
-  const numbers = (raw.match(/\d+/g) ?? [])
-    .map(Number)
-    .filter((n) => Number.isInteger(n) && n > 0 && n <= 999);
-  return [...new Set(numbers)];
+  const numbers = new Set<number>();
+  const rangePattern = /(\d+)\s*>\s*(\d+)/g;
+  let rest = raw;
+  let match: RegExpExecArray | null;
+  while ((match = rangePattern.exec(raw)) !== null) {
+    const start = Number(match[1]);
+    const end = Number(match[2]);
+    if (start >= 1 && end >= start && end <= 999) {
+      for (let n = start; n <= end; n += 1) numbers.add(n);
+    }
+    rest = rest.replace(match[0], " ");
+  }
+  for (const token of rest.match(/\d+/g) ?? []) {
+    const n = Number(token);
+    if (Number.isInteger(n) && n > 0 && n <= 999) numbers.add(n);
+  }
+  return [...numbers].sort((a, b) => a - b);
+}
+
+function parseSeriesStatus(raw: string | undefined): SeriesStatus | undefined {
+  if (!raw) return undefined;
+  const lower = raw.toLowerCase();
+  if (lower.includes("stop")) return "STOP";
+  if (lower.includes("continu")) return "CONTINU";
+  return undefined;
 }
 
 function parseTags(values: (string | undefined)[]): string[] {
@@ -135,6 +161,7 @@ export function parseXlsx(base64: string): ImportRow[] {
       title: record.title || undefined,
       coverUrl: record.cover || undefined,
       tags: parseTags([record.tags, record.type, record.genre, record.theme]),
+      status: parseSeriesStatus(record.status),
     };
     if (hasOwnedColumn) {
       for (const number of expandVolumeNumbers(record.owned ?? "")) {

@@ -69,8 +69,11 @@ export default function ImportPanel() {
         (tableau d&apos;objets, ou objet avec une clé <code>volumes</code> ; clés : series,
         author, publisher, number, isbn, title, coverUrl) ou Excel <strong>.xlsx</strong> (liste de
         séries : en-têtes reconnus « TITRE MANGA », « Dernier Numéro » avec les tomes possédés
-        (« 1-2-5 », « ≈17-19 », « Unique »), « Auteur », « Illustrateur », « Editeur FR », « Type », «
-        Genre », « Thème » ; les colonnes « Volumes » et « Manque » sont ignorées).
+        (« 1&gt;6 » = tomes 1 à 6, « 1&gt;9-12-13-14 » = 1 à 9 + 12, 13, 14, « 1-2-5 » = tomes 1, 2
+        et 5, « Unique » → tome 1), « Auteur », « Illustrateur », « Editeur FR », « Type », « Genre
+        », « Thème » (tags), « Continu/Stop » (badge « À continuer » / « Arrêtée ») ; les colonnes
+        « Volumes », « Manque » et « FINI » sont ignorées. Chaque série affiche aussi un badge
+        « Trous » / « Complète » selon les tomes possédés).
       </p>
       <input type="file" accept=".csv,.json,.xlsx,.xls,.xlsm" onChange={handleFile} disabled={busy} />
       {busy && <p className="muted">Import en cours…</p>}

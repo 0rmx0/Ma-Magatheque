@@ -8,6 +8,7 @@ import AddSeriesForm from "./AddSeriesForm";
 import AddTagForm from "./AddTagForm";
 import AddVolumePanel from "./AddVolumePanel";
 import BarcodeScanner from "./BarcodeScanner";
+import SeriesBadges from "./SeriesBadges";
 import SettingsPanel from "./SettingsPanel";
 import ViewToggle, { type ViewMode } from "./ViewToggle";
 import FeedbackToast, { type Toast } from "./FeedbackToast";
@@ -186,6 +187,7 @@ export default function Library({
                   )}
                 </div>
               </Link>
+              <SeriesBadges status={s.status} volumes={s.volumes} />
               <div className="chips">
                 {s.volumes.length === 0 && <span className="muted">Aucun tome</span>}
                 {s.volumes.map((v) => (
@@ -229,6 +231,7 @@ export default function Library({
                   {s.author || s.publisher ? " · " : ""}
                   {s.volumes.length} tome(s)
                 </span>
+                <SeriesBadges status={s.status} volumes={s.volumes} />
                 {s.tags.length > 0 && (
                   <span className="chips row-tags">
                     {s.tags.map((t) => (

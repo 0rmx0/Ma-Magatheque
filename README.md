@@ -18,7 +18,10 @@ Application web pour lister tous les mangas que l'on possède.
   couverture via Google Books / OpenLibrary / AniList, et sonde OpenLibrary par ISBN pour la
   couverture du tome) et la série est créée ou complétée automatiquement.
 - **Import** de fichier CSV, JSON ou Excel (`.xlsx`) pour ajouter des tomes en masse (menu
-  **Paramètres**, avec la sauvegarde/restauration de la base).
+  **Paramètres**, avec la sauvegarde/restauration de la base). Les séries importées affichent
+  un badge de statut (« À continuer » / « Arrêtée », colonne « Continu/Stop » du tableur) et un
+  badge « Trous » / « Complète » calculé depuis les tomes possédés (n° manquants entre 1 et le
+  plus grand tome possédé).
 - Base de données **PostgreSQL**.
 
 ## Design
@@ -103,11 +106,16 @@ One Piece;Eiichiro Oda;Glénat;1;9782344014668;One Piece - Tome 1;https://...
 Deux mises en page sont reconnues :
 
 - liste de séries (type tableur de collection) : en-têtes « TITRE MANGA », « Dernier Numéro »
-  (tomes possédés : « 1-2-5 », « ≈17-19 », « Unique » → tome 1), « Auteur », « Illustrateur »,
-  « Editeur FR », « Type », « Genre », « Thème » (Type/Genre/Thème deviennent des tags) ;
-  « Volumes » (total publié) et « Manque » sont ignorés ;
+  (tomes possédés : « 1>6 » = tomes 1 à 6, « 1>9-12-13-14 » = 1 à 9 + 12, 13, 14, « 1-2-5 » =
+  tomes 1, 2 et 5, « Unique » → tome 1), « Auteur », « Illustrateur », « Editeur FR », « Type »,
+  « Genre », « Thème » (Type/Genre/Thème deviennent des tags), « Continu/Stop » (devient le
+  statut de la série : `CONTINU` / `STOP`) ; les colonnes « Volumes », « Manque » et « FINI »
+  sont ignorées ;
 - un tome par ligne, comme le CSV : en-têtes « série », « tome », « isbn », « titre », « auteur »,
   « éditeur », « cover ».
+
+Dans la liste des séries, chaque carte affiche un badge « À continuer » / « Arrêtée » (statut)
+et « Trous (n) » / « Complète » selon les tomes réellement possédés.
 
 Les doublons (ISBN déjà présent, ou même n° de tome dans la même série) sont ignorés.
 
