@@ -91,7 +91,12 @@ export function isValidRedirectUri(uri: string): boolean {
         h.endsWith(".localhost")
       );
     }
-    return /^[a-z][a-z0-9+.-]*:$/i.test(u.protocol) && u.host !== "";
+    const special = new Set(["http:", "https:", "ws:", "wss:", "ftp:", "file:"]);
+    return (
+      !special.has(u.protocol) &&
+      /^[a-z][a-z0-9+.-]*:$/i.test(u.protocol) &&
+      u.host !== ""
+    );
   } catch {
     return false;
   }
