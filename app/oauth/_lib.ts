@@ -6,7 +6,7 @@ import {
   createAccessToken,
   generateToken,
   hashToken,
-  safeEqualSha256,
+  verifyTokenHash,
 } from "@/lib/oauth";
 
 export type OAuthClientRecord = {
@@ -75,7 +75,7 @@ export async function authenticateClient(
     if (
       !clientSecret ||
       !client.clientSecretHash ||
-      !safeEqualSha256(clientSecret, client.clientSecretHash)
+      !verifyTokenHash(clientSecret, client.clientSecretHash)
     ) {
       return {
         error: Response.json(

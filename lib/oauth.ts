@@ -48,6 +48,13 @@ export function safeEqualSha256(a: string, b: string): boolean {
   return timingSafeEqual(sha256(a), sha256(b));
 }
 
+// Compares a plain token against its stored sha256 hex hash.
+export function verifyTokenHash(token: string, storedHash: string): boolean {
+  const given = sha256(token);
+  const expected = Buffer.from(storedHash, "hex");
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
 export function pkceChallengeFromVerifier(verifier: string): string {
   return createHash("sha256").update(verifier).digest("base64url");
 }

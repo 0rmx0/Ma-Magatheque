@@ -14,6 +14,7 @@ const {
   sameResource,
   hashToken,
   generateToken,
+  verifyTokenHash,
   checkRateLimit,
   ACCESS_TOKEN_TTL_SECONDS,
 } = await import("../lib/oauth.ts");
@@ -87,6 +88,13 @@ test("sameResource ignores trailing slash and fragment", () => {
 test("tokens are random and hashed deterministically", () => {
   assert.notEqual(generateToken(), generateToken());
   assert.equal(hashToken("abc"), createHash("sha256").update("abc").digest("hex"));
+});
+
+test("verifyTokenHash checks a token against its stored sha256 hash", () => {
+  const token = generateToken();
+  assert.equal(verifyTokenHash(token, hashToken(token)), true);
+  assert.equal(verifyTokenHash(token + "x", hashToken(token)), false);
+  assert.equal(verifyTokenHash(token, "not-hex"), false);
 });
 
 test("rate limiter allows max then blocks, resets after window", () => {
