@@ -140,12 +140,14 @@ L'application est son propre **serveur d'autorisation OAuth 2.1** (PKCE S256 obl
 - les clients MCP modernes (Claude Desktop, Cursor, VS Code…) n'ont qu'à pointer vers `https://<domaine>/api/mcp` : l'enregistrement du client et le consentement se font dans le navigateur. Toutes ces infos (URL + exemple de config) sont affichées dans **Paramètres → Serveur MCP** ;
 - modèles Prisma : `OAuthClient`, `OAuthAuthorizationCode`, `OAuthRefreshToken`.
 
-### Jeton statique MCP_API_KEY (alternative)
+### Clé Bearer statique (alternative à OAuth)
 
-Pour connecter un client MCP qui ne peut pas faire le flow OAuth :
-
-1. rendre le chemin `/api/mcp` **public** côté YunoHost (exception SSOwat/nginx de l'app) ;
-2. définir **`MCP_API_KEY`** dans `.env` : le serveur MCP exige alors `Authorization: Bearer <MCP_API_KEY>` sur chaque requête (comparaison à temps constant), sinon `401`.
+Pour connecter un client MCP qui ne peut pas faire le flow OAuth : générez une clé depuis
+**Paramètres → Serveur MCP** (« Générer une clé Bearer » — affichée une seule fois, stockée
+uniquement sous forme de hash SHA-256 dans `AppSetting`), ou définissez **`MCP_API_KEY`** dans
+`.env`. Le serveur MCP accepte alors `Authorization: Bearer <clé>` sur chaque requête
+(comparaison à temps constant), sinon `401`. Outils MCP équivalents : `generate_mcp_api_key`,
+`get_mcp_api_key_status`, `revoke_mcp_api_key`.
 
 Exemple de configuration client :
 

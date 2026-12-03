@@ -1,9 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { parseBoolSetting, isRegistrationOpenValue, REGISTRATION_OPEN_KEY } = await import(
-  "../lib/settings.ts"
-);
+const {
+  parseBoolSetting,
+  isRegistrationOpenValue,
+  REGISTRATION_OPEN_KEY,
+  MCP_API_KEY_HASH_KEY,
+  MCP_API_KEY_LAST4_KEY,
+  generateApiKey,
+} = await import("../lib/settings.ts");
 
 test("missing setting falls back to the default", () => {
   assert.equal(parseBoolSetting(null, true), true);
@@ -27,4 +32,14 @@ test("registration is open by default (existing installs unchanged)", () => {
 
 test("setting key is stable", () => {
   assert.equal(REGISTRATION_OPEN_KEY, "registrationOpen");
+  assert.equal(MCP_API_KEY_HASH_KEY, "mcpApiKeyHash");
+  assert.equal(MCP_API_KEY_LAST4_KEY, "mcpApiKeyLast4");
+});
+
+test("generateApiKey produces unique prefixed keys", () => {
+  const a = generateApiKey();
+  const b = generateApiKey();
+  assert.ok(a.startsWith("mgtq_"));
+  assert.ok(a.length > 40);
+  assert.notEqual(a, b);
 });

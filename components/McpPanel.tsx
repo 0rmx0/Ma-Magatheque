@@ -1,6 +1,9 @@
 import { headers } from "next/headers";
+import { prisma } from "@/lib/db";
 import { MCP_RESOURCE_PATH, originFromHeaders } from "@/lib/oauth";
+import { MCP_API_KEY_HASH_KEY, MCP_API_KEY_LAST4_KEY } from "@/lib/settings";
 import CopyButton from "./CopyButton";
+import McpApiKeyManager from "./McpApiKeyManager";
 
 // Server component: shows everything needed to connect an MCP client
 // (Claude Desktop, Cursor, VS Code…) to this instance.
@@ -8,7 +11,13 @@ export default async function McpPanel() {
   const h = await headers();
   const origin = originFromHeaders(h);
   const mcpUrl = `${origin}${MCP_RESOURCE_PATH}`;
-  const hasApiKey = Boolean(process.env.MCP_API_KEY);
+  const hasEnvKey = Boolean(process.env.MCP_API_KEY);
+  const [hashSetting, last4Setting] = await Promise.all([
+    prisma.appSetting.findUnique({ where: { key: MCP_API_KEY_HASH_KEY } }),
+    prisma.appSetting.findUnique({ where: { key: MCP_API_KEY_LAST4_KEY } }),
+  ]);
+  const hasKey = Boolean(hashSetting);
+  const last4 = last4Setting?.value ?? null;
 
   const configOAuth = `{
   "mcpServers": {
@@ -48,13 +57,20 @@ export default async function McpPanel() {
         client, refresh tokens).
       </p>
       <pre className="mcp-config">{configOAuth}</pre>
-      <h3>Clé statique (alternative)</h3>
+      <h3>Clé statique Bearer (alternative à OAuth)</h3>
       <p className="muted">
-        {hasApiKey
-          ? "Une clé statique MCP_API_KEY est configurée sur ce serveur (définie dans le .env, jamais affichée ici) : les clients qui ne gèrent pas OAuth peuvent l&apos;envoyer en bearer."
-          : "Aucune clé statique MCP_API_KEY n'est configurée : utilisez le flux OAuth ci-dessus, ou définissez MCP_API_KEY dans le .env du serveur pour les clients sans OAuth."}
+        Pour les clients MCP qui ne gèrent pas le flux OAuth : générez une clé Bearer ici, puis
+        envoyez-la en en-tête <code>Authorization: Bearer &lt;clé&gt;</code>. La clé est stockée
+        uniquement sous forme de hash et n&apos;est affichée qu&apos;une seule fois.
       </p>
-      {hasApiKey && <pre className="mcp-config">{configApiKey}</pre>}
+      {hasEnvKey && (
+        <p className="muted">
+          Une clé <code>MCP_API_KEY</code> est également définie dans le <code>.env</code> du
+          serveur (sa valeur n&apos;est jamais affichée).
+        </p>
+      )}
+      <McpApiKeyManager initialHasKey={hasKey} initialLast4={last4} hasEnvKey={hasEnvKey} />
+      {(hasKey || hasEnvKey) && <pre className="mcp-config">{configApiKey}</pre>}
     </div>
   );
 }
