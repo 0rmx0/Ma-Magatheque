@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import AccountNavItem from "@/components/AccountNavItem";
 
 // Icons drawn in VectorCraft (design/icons-nav.svg / icons-nav.vectorcraft).
 function HomeIcon() {
@@ -75,6 +76,7 @@ export default function NavBar() {
           </Link>
         );
       })}
+      <AccountNavItem />
     </nav>
   );
 }
