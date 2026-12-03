@@ -19,6 +19,9 @@ export async function GET(req: Request) {
       "client_secret_post",
       "none",
     ],
+    // CIMD (client_id = URL of a metadata document) is not supported: clients
+    // must use dynamic client registration (registration_endpoint above).
+    client_id_metadata_document_supported: false,
     scopes_supported: ["mcp"],
     service_documentation: `${origin}/parametres`,
   });
