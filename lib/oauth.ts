@@ -72,8 +72,11 @@ export function isValidCodeVerifier(verifier: string): boolean {
   return /^[A-Za-z0-9\-_]{43,128}$/.test(verifier);
 }
 
-// Loopback http redirect URIs are allowed for desktop MCP clients
-// (http://localhost:<port>/callback); everything else must be https, without fragment.
+// Allowed redirect URIs: https, http loopback for desktop MCP clients
+// (http://localhost:<port>/callback), and custom schemes for native apps
+// (e.g. ai.mistral.vibe://oauth/callback, RFC 8252). A host is required for
+// custom schemes so host-less dangerous schemes (javascript:, data:) are
+// rejected. No fragment ever.
 export function isValidRedirectUri(uri: string): boolean {
   try {
     const u = new URL(uri);
@@ -88,7 +91,7 @@ export function isValidRedirectUri(uri: string): boolean {
         h.endsWith(".localhost")
       );
     }
-    return false;
+    return /^[a-z][a-z0-9+.-]*:$/i.test(u.protocol) && u.host !== "";
   } catch {
     return false;
   }
