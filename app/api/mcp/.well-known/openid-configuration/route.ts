@@ -21,7 +21,7 @@ export async function GET(req: Request) {
       "client_secret_post",
       "none",
     ],
-    client_id_metadata_document_supported: false,
+    client_id_metadata_document_supported: true,
     scopes_supported: ["mcp"],
   });
 }
