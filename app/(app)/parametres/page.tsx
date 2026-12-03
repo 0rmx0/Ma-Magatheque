@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { getAppVersion } from "@/lib/version";
 import { REGISTRATION_OPEN_KEY, isRegistrationOpenValue } from "@/lib/settings";
 import SettingsPanel from "@/components/SettingsPanel";
+import McpPanel from "@/components/McpPanel";
 import ReadersPanel from "@/components/ReadersPanel";
 
 export const metadata = { title: "Paramètres — Ma Mangathèque" };
@@ -30,6 +31,7 @@ export default async function ParametresPage() {
         version={getAppVersion()}
         registrationOpen={isRegistrationOpenValue(setting?.value)}
       />
+      <McpPanel />
     </main>
   );
 }

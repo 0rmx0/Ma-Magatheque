@@ -137,7 +137,7 @@ L'application est son propre **serveur d'autorisation OAuth 2.1** (PKCE S256 obl
 
 - discovery : `/.well-known/oauth-protected-resource/api/mcp` (RFC 9728) → `/.well-known/oauth-authorization-server` (RFC 8414) ; le `401` de `/api/mcp` renvoie `WWW-Authenticate: Bearer resource_metadata="…"` pour que les clients MCP lancent le flow automatiquement ;
 - endpoints : `GET/POST /oauth/authorize` (consentement sur `/oauth/consent` après login), `POST /oauth/token`, `POST /oauth/register`, `POST /oauth/revoke` ;
-- les clients MCP modernes (Claude Desktop, Cursor, VS Code…) n'ont qu'à pointer vers `https://<domaine>/api/mcp` : l'enregistrement du client et le consentement se font dans le navigateur ;
+- les clients MCP modernes (Claude Desktop, Cursor, VS Code…) n'ont qu'à pointer vers `https://<domaine>/api/mcp` : l'enregistrement du client et le consentement se font dans le navigateur. Toutes ces infos (URL + exemple de config) sont affichées dans **Paramètres → Serveur MCP** ;
 - modèles Prisma : `OAuthClient`, `OAuthAuthorizationCode`, `OAuthRefreshToken`.
 
 ### Jeton statique MCP_API_KEY (alternative)
