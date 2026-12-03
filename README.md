@@ -123,9 +123,20 @@ L'application expose un **serveur MCP** (Model Context Protocol) sur `/api/mcp` 
 
 ### Authentification (YunoHost)
 
-Par défaut, `/api/mcp` est protégé comme tout le site par le **SSO YunoHost (SSOwat)** du reverse proxy : une requête non authentifiée n'atteint jamais l'application.
+Par défaut, `/api/mcp` est protégé comme tout le site par le **SSO YunoHost (SSOwat)** du reverse proxy : une requête non authentifiée n'atteint jamais l'application. Côté application, la route accepte trois credentials : la **session cookie** (navigation), un **jeton OAuth 2.1** (voir ci-dessous) ou le **`MCP_API_KEY`** statique.
 
-Pour connecter un client MCP qui ne peut pas suivre la redirection de login SSO (Claude Desktop, Cursor, …) :
+### OAuth 2.1 (recommandé pour les clients MCP)
+
+L'application est son propre **serveur d'autorisation OAuth 2.1** (PKCE S256 obligatoire, *dynamic client registration*, refresh tokens rotatifs stockés hachés en base, access tokens signés HMAC 1 h) :
+
+- discovery : `/.well-known/oauth-protected-resource/api/mcp` (RFC 9728) → `/.well-known/oauth-authorization-server` (RFC 8414) ; le `401` de `/api/mcp` renvoie `WWW-Authenticate: Bearer resource_metadata="…"` pour que les clients MCP lancent le flow automatiquement ;
+- endpoints : `GET/POST /oauth/authorize` (consentement sur `/oauth/consent` après login), `POST /oauth/token`, `POST /oauth/register`, `POST /oauth/revoke` ;
+- les clients MCP modernes (Claude Desktop, Cursor, VS Code…) n'ont qu'à pointer vers `https://<domaine>/api/mcp` : l'enregistrement du client et le consentement se font dans le navigateur ;
+- modèles Prisma : `OAuthClient`, `OAuthAuthorizationCode`, `OAuthRefreshToken`.
+
+### Jeton statique MCP_API_KEY (alternative)
+
+Pour connecter un client MCP qui ne peut pas faire le flow OAuth :
 
 1. rendre le chemin `/api/mcp` **public** côté YunoHost (exception SSOwat/nginx de l'app) ;
 2. définir **`MCP_API_KEY`** dans `.env` : le serveur MCP exige alors `Authorization: Bearer <MCP_API_KEY>` sur chaque requête (comparaison à temps constant), sinon `401`.

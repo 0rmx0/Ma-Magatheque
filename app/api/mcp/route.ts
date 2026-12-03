@@ -1,22 +1,28 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createMcpServer } from "@/lib/mcp/server";
 import { isMcpRequestAuthorized } from "@/lib/mcp/auth";
+import { protectedResourceMetadataUrl } from "@/lib/oauth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function unauthorized(): Response {
+function unauthorized(req: Request): Response {
   return new Response(
     JSON.stringify({
       jsonrpc: "2.0",
       id: null,
-      error: { code: -32001, message: "Unauthorized: jeton MCP_API_KEY manquant ou invalide" },
+      error: {
+        code: -32001,
+        message:
+          "Unauthorized: bearer OAuth (voir /.well-known/oauth-protected-resource), jeton MCP_API_KEY ou session requis",
+      },
     }),
     {
       status: 401,
       headers: {
         "content-type": "application/json",
-        "www-authenticate": 'Bearer realm="mcp"',
+        // Lets MCP clients discover the OAuth flow automatically (RFC 9728).
+        "www-authenticate": `Bearer resource_metadata="${protectedResourceMetadataUrl(req)}"`,
       },
     },
   );
@@ -26,7 +32,7 @@ function unauthorized(): Response {
 // suits a Next.js route handler. The transport is closed once the response
 // stream has been fully consumed.
 async function handle(req: Request): Promise<Response> {
-  if (!isMcpRequestAuthorized(req)) return unauthorized();
+  if (!(await isMcpRequestAuthorized(req))) return unauthorized(req);
 
   const server = createMcpServer();
   const transport = new WebStandardStreamableHTTPServerTransport({

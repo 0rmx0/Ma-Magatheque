@@ -63,6 +63,50 @@ model User {
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
   resetTokens  PasswordResetToken[]
+  authCodes    OAuthAuthorizationCode[]
+  refreshTokens OAuthRefreshToken[]
+}
+
+model OAuthClient {
+  id            String   @id @default(cuid())
+  clientId      String   @unique
+  clientSecretHash String?
+  name          String?
+  redirectUris  String[]
+  tokenEndpointAuthMethod String @default("client_secret_post")
+  createdAt     DateTime @default(now())
+  authCodes     OAuthAuthorizationCode[]
+  refreshTokens OAuthRefreshToken[]
+}
+
+model OAuthAuthorizationCode {
+  id            String      @id @default(cuid())
+  codeHash      String      @unique
+  client        OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId      String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        String
+  redirectUri   String
+  codeChallenge String
+  scope         String?
+  resource      String?
+  expiresAt     DateTime
+  usedAt        DateTime?
+  createdAt     DateTime    @default(now())
+}
+
+model OAuthRefreshToken {
+  id         String      @id @default(cuid())
+  tokenHash  String      @unique
+  client     OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId   String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  scope      String?
+  resource   String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime    @default(now())
 }
 
 model PasswordResetToken {
