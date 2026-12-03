@@ -17,11 +17,16 @@ export const AUTH_CODE_TTL_SECONDS = 10 * 60; // 10 min
 export const SUPPORTED_SCOPES = ["mcp"];
 export const MCP_RESOURCE_PATH = "/api/mcp";
 
-export function requestOrigin(req: Request): string {
-  const proto = req.headers.get("x-forwarded-proto") ?? "http";
-  const host =
-    req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "localhost:3000";
+type HeaderLike = { get(name: string): string | null };
+
+export function originFromHeaders(h: HeaderLike): string {
+  const proto = h.get("x-forwarded-proto") ?? "http";
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   return `${proto}://${host}`;
+}
+
+export function requestOrigin(req: Request): string {
+  return originFromHeaders(req.headers);
 }
 
 export function mcpResourceUrl(req: Request): string {

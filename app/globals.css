@@ -444,6 +444,31 @@ button.chip-filter {
   margin-top: 4px;
 }
 
+/* ---- MCP connection panel (paramètres) ---- */
+
+.mcp-url {
+  flex: 1;
+  min-width: 220px;
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.mcp-config {
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-x: auto;
+  color: var(--text);
+}
+
 .search-results {
   display: flex;
   flex-direction: column;
