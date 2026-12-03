@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { getAppVersion } from "@/lib/version";
+import { REGISTRATION_OPEN_KEY, isRegistrationOpenValue } from "@/lib/settings";
 import SettingsPanel from "@/components/SettingsPanel";
 import ReadersPanel from "@/components/ReadersPanel";
 
@@ -12,6 +13,9 @@ export default async function ParametresPage() {
     orderBy: { name: "asc" },
     include: { _count: { select: { series: true } } },
   });
+  const setting = await prisma.appSetting.findUnique({
+    where: { key: REGISTRATION_OPEN_KEY },
+  });
   return (
     <main className="container">
       <header className="app-header">
@@ -22,7 +26,10 @@ export default async function ParametresPage() {
         </div>
       </header>
       <ReadersPanel readers={readers} />
-      <SettingsPanel version={getAppVersion()} />
+      <SettingsPanel
+        version={getAppVersion()}
+        registrationOpen={isRegistrationOpenValue(setting?.value)}
+      />
     </main>
   );
 }

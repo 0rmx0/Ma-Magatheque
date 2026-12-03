@@ -107,6 +107,12 @@ générer avec `openssl rand -hex 32`).
   invalide toutes les sessions existantes (`tokenVersion`).
 - Routes : `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`,
   `GET /api/auth/me`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`.
+- **Création de compte désactivable** : depuis la page **Paramètres** (section « Sécurité »), on
+  peut bloquer la création de nouveaux comptes (réglage `registrationOpen` dans la table
+  `AppSetting`, ouvert par défaut). Quand bloqué, `POST /api/auth/register` renvoie `403` et
+  l'onglet « Créer un compte » disparaît de `/login` (`GET /api/auth/registration`, endpoint
+  public en lecture seule). Équivalent MCP : outils `set_registration_open` /
+  `get_registration_open`.
 
 ## Serveur MCP
 
