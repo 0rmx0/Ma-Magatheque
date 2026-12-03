@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -11,12 +11,25 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const redirect = searchParams.get("redirect") || "/";
   const [mode, setMode] = useState<Mode>("login");
+  const [registrationOpen, setRegistrationOpen] = useState(true);
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/registration")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.open === false) {
+          setRegistrationOpen(false);
+          setMode("login");
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -71,19 +84,24 @@ function LoginForm() {
         >
           Connexion
         </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === "register"}
-          className={`btn${mode === "register" ? " btn-primary" : ""}`}
-          onClick={() => {
-            setMode("register");
-            setError(null);
-          }}
-        >
-          Créer un compte
-        </button>
+        {registrationOpen && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "register"}
+            className={`btn${mode === "register" ? " btn-primary" : ""}`}
+            onClick={() => {
+              setMode("register");
+              setError(null);
+            }}
+          >
+            Créer un compte
+          </button>
+        )}
       </div>
+      {!registrationOpen && (
+        <p className="message">La création de compte est désactivée.</p>
+      )}
       <form onSubmit={submit}>
         <div className="field">
           <label htmlFor="auth-email">E-mail</label>

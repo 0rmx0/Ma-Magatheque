@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { setSessionCookie } from "@/lib/auth";
+import { REGISTRATION_OPEN_KEY, isRegistrationOpenValue } from "@/lib/settings";
 
 const registerSchema = z.object({
   email: z.string().email().max(255),
@@ -20,6 +21,15 @@ export async function POST(req: Request) {
     );
   }
   const email = parsed.data.email.trim().toLowerCase();
+  const setting = await prisma.appSetting.findUnique({
+    where: { key: REGISTRATION_OPEN_KEY },
+  });
+  if (!isRegistrationOpenValue(setting?.value)) {
+    return NextResponse.json(
+      { error: "La création de compte est désactivée." },
+      { status: 403 },
+    );
+  }
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return NextResponse.json(

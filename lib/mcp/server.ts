@@ -11,6 +11,7 @@ import { getAppVersion } from "@/lib/version";
 import { runImport } from "@/lib/import";
 import { backupInputShape, buildBackup, restoreBackup } from "@/lib/backup";
 import { refreshMetadata } from "@/lib/metadata";
+import { REGISTRATION_OPEN_KEY, isRegistrationOpenValue } from "@/lib/settings";
 
 type SeriesWithRelations = Prisma.SeriesGetPayload<{
   include: { volumes: true; readers: true };
@@ -670,6 +671,43 @@ export function createMcpServer(): McpServer {
     async ({ seriesId }) => {
       const result = await refreshMetadata(seriesId);
       return json(result);
+    },
+  );
+
+  server.registerTool(
+    "set_registration_open",
+    {
+      title: "Autoriser / bloquer la création de compte",
+      description:
+        "Active ou bloque la création de nouveaux comptes depuis /login (équivalent du réglage « Sécurité » de la page Paramètres). Quand bloqué, POST /api/auth/register renvoie 403 et l'onglet « Créer un compte » disparaît.",
+      inputSchema: {
+        open: z.boolean(),
+      },
+    },
+    async ({ open }) => {
+      await prisma.appSetting.upsert({
+        where: { key: REGISTRATION_OPEN_KEY },
+        update: { value: String(open) },
+        create: { key: REGISTRATION_OPEN_KEY, value: String(open) },
+      });
+      console.log(`[mcp] set_registration_open open=${open}`);
+      return json({ registrationOpen: open });
+    },
+  );
+
+  server.registerTool(
+    "get_registration_open",
+    {
+      title: "État de la création de compte",
+      description:
+        "Indique si la création de nouveaux comptes est actuellement autorisée sur /login.",
+      inputSchema: {},
+    },
+    async () => {
+      const setting = await prisma.appSetting.findUnique({
+        where: { key: REGISTRATION_OPEN_KEY },
+      });
+      return json({ registrationOpen: isRegistrationOpenValue(setting?.value) });
     },
   );
 

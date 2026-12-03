@@ -38,7 +38,13 @@ function DangerIcon() {
   );
 }
 
-export default function SettingsPanel({ version }: { version: string }) {
+export default function SettingsPanel({
+  version,
+  registrationOpen,
+}: {
+  version: string;
+  registrationOpen: boolean;
+}) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -47,8 +53,38 @@ export default function SettingsPanel({ version }: { version: string }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [regOpen, setRegOpen] = useState(registrationOpen);
+  const [regBusy, setRegBusy] = useState(false);
 
   const [deduping, setDeduping] = useState(false);
+
+  async function toggleRegistration() {
+    const next = !regOpen;
+    setRegBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/settings/registration", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ open: next }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage({ text: data.error ?? "Modification impossible", error: true });
+        return;
+      }
+      setRegOpen(data.open);
+      setMessage({
+        text: data.open
+          ? "La création de compte est réactivée."
+          : "La création de compte est bloquée : la page /login n'affiche plus l'onglet « Créer un compte ».",
+      });
+    } catch {
+      setMessage({ text: "Erreur réseau", error: true });
+    } finally {
+      setRegBusy(false);
+    }
+  }
 
   async function dedupeSeries() {
     setDeduping(true);
@@ -235,6 +271,24 @@ export default function SettingsPanel({ version }: { version: string }) {
           Le rafraîchissement peut révéler des séries en double (même titre) : ce bouton les fusionne
           (tomes déplacés, tags et métadonnées conservés).
         </p>
+        <h2 style={{ marginTop: 16 }}>Sécurité</h2>
+        <p className="muted">
+          Contrôle si de nouveaux comptes peuvent être créés depuis la page de connexion. Utile
+          quand le site est exposé publiquement : seuls les comptes existants pourront alors se
+          connecter.
+        </p>
+        <div className="form-actions">
+          <button className="btn" onClick={toggleRegistration} disabled={regBusy}>
+            {regBusy
+              ? "Enregistrement…"
+              : regOpen
+                ? "Bloquer la création de compte"
+                : "Réactiver la création de compte"}
+          </button>
+          <span className="muted">
+            Actuellement : {regOpen ? "création de compte autorisée" : "création de compte bloquée"}
+          </span>
+        </div>
         <h2 style={{ marginTop: 16 }}>Zone de danger</h2>
         <p className="muted">
           Supprime définitivement toutes les séries et tous les tomes de la médiathèque. Pensez à
