@@ -707,6 +707,68 @@ button.chip-filter {
   font-size: 12px;
 }
 
+/* ---- Auth pages (login / forgot / reset) ---- */
+
+.auth-layout {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 32px 16px calc(32px + env(safe-area-inset-bottom, 0px));
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.auth-panel {
+  width: 100%;
+  max-width: 420px;
+  margin-bottom: 0;
+}
+
+.auth-panel .mode-switch {
+  margin-bottom: 16px;
+}
+
+.auth-panel .mode-switch .btn {
+  flex: 1;
+}
+
+.auth-alt {
+  margin: 12px 0 0;
+  text-align: center;
+}
+
+.nav-account-label {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.nav-item {
+  background: none;
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.nav-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ---- Feedback toast (success / error animations) ---- */
 
 .toast {

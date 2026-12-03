@@ -92,6 +92,22 @@ npm run dev          # http://localhost:3000
 | `POST` | `/api/backup` | restaure une sauvegarde JSON (remplace toute la bibliothèque, validée par zod) |
 | `POST` | `/api/mcp` | serveur MCP (Streamable HTTP) — voir « Serveur MCP » |
 
+## Authentification
+
+Le site est protégé par une **page de connexion** (`/login`, onglets connexion / création de
+compte) : un middleware redirige les visiteurs non authentifiés vers `/login` et renvoie `401`
+sur les routes API. Les mots de passe sont hachés avec **scrypt** (API `crypto` native, aucune
+dépendance ajoutée) et la session est un **cookie signé en HMAC-SHA256** (`AUTH_SECRET`, à
+générer avec `openssl rand -hex 32`).
+
+- **Mot de passe oublié** : `/forgot-password` envoie un lien de réinitialisation
+  (`/reset-password?token=…`, valable 1 h, à usage unique, stocké haché en base). L'e-mail est
+  envoyé via `sendmail` (`SENDMAIL_PATH`, `MAIL_FROM`) ; sans sendmail et hors production, le
+  lien est retourné dans la réponse JSON et logué en console. Le changement de mot de passe
+  invalide toutes les sessions existantes (`tokenVersion`).
+- Routes : `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`,
+  `GET /api/auth/me`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`.
+
 ## Serveur MCP
 
 L'application expose un **serveur MCP** (Model Context Protocol) sur `/api/mcp` (transport *Streamable HTTP*, mode sans état), implémenté avec `@modelcontextprotocol/sdk` (`app/api/mcp/route.ts`, `lib/mcp/`). Les outils réutilisent la logique existante (Prisma, lookup ISBN BnF/Sudoc/Google Books/OpenLibrary) :
