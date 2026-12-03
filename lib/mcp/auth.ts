@@ -1,15 +1,18 @@
 import { createHash, timingSafeEqual } from "crypto";
+import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
-import { mcpResourceUrl, sameResource, verifyAccessToken } from "@/lib/oauth";
+import { mcpResourceUrl, sameResource, verifyAccessToken, verifyTokenHash } from "@/lib/oauth";
+import { MCP_API_KEY_HASH_KEY } from "@/lib/settings";
 
 function sha256(value: string): Buffer {
   return createHash("sha256").update(value).digest();
 }
 
-// /api/mcp accepts three credentials:
+// /api/mcp accepts these credentials:
 // - an OAuth 2.1 access token issued by this app's authorization server
 //   (flow: /.well-known/oauth-protected-resource -> /oauth/authorize -> /oauth/token);
-// - the static MCP_API_KEY bearer (legacy, for clients that cannot do OAuth);
+// - a static bearer API key: either the MCP_API_KEY env var (legacy) or the key
+//   generated from the settings page (SHA-256 hash stored in AppSetting);
 // - the browser session cookie (same-origin use).
 // The app sits behind a YunoHost reverse proxy (SSOwat) as an outer layer, but
 // /api/mcp is exempted from the session middleware so MCP clients can reach it.
@@ -25,8 +28,12 @@ export async function isMcpRequestAuthorized(req: Request): Promise<boolean> {
       }
       return false;
     }
-    const apiKey = process.env.MCP_API_KEY;
-    if (apiKey && timingSafeEqual(sha256(token), sha256(apiKey))) return true;
+    const envKey = process.env.MCP_API_KEY;
+    if (envKey && timingSafeEqual(sha256(token), sha256(envKey))) return true;
+    const setting = await prisma.appSetting.findUnique({
+      where: { key: MCP_API_KEY_HASH_KEY },
+    });
+    if (setting && verifyTokenHash(token, setting.value)) return true;
     return false;
   }
   return (await getSessionUser()) !== null;

@@ -11,7 +11,14 @@ import { getAppVersion } from "@/lib/version";
 import { runImport } from "@/lib/import";
 import { backupInputShape, buildBackup, restoreBackup } from "@/lib/backup";
 import { refreshMetadata } from "@/lib/metadata";
-import { REGISTRATION_OPEN_KEY, isRegistrationOpenValue } from "@/lib/settings";
+import {
+  REGISTRATION_OPEN_KEY,
+  isRegistrationOpenValue,
+  MCP_API_KEY_HASH_KEY,
+  MCP_API_KEY_LAST4_KEY,
+  generateApiKey,
+} from "@/lib/settings";
+import { hashToken } from "@/lib/oauth";
 
 type SeriesWithRelations = Prisma.SeriesGetPayload<{
   include: { volumes: true; readers: true };
@@ -708,6 +715,73 @@ export function createMcpServer(): McpServer {
         where: { key: REGISTRATION_OPEN_KEY },
       });
       return json({ registrationOpen: isRegistrationOpenValue(setting?.value) });
+    },
+  );
+
+  server.registerTool(
+    "generate_mcp_api_key",
+    {
+      title: "Générer une clé Bearer pour /api/mcp",
+      description:
+        "Génère (ou régénère) la clé statique Bearer acceptée sur /api/mcp, pour les clients MCP qui ne gèrent pas OAuth (équivalent du bouton « Générer une clé Bearer » de la page Paramètres). L'ancienne clé est révoquée. La clé en clair n'est renvoyée qu'une fois, ici : stockez-la.",
+      inputSchema: {},
+    },
+    async () => {
+      const apiKey = generateApiKey();
+      const last4 = apiKey.slice(-4);
+      await prisma.$transaction([
+        prisma.appSetting.upsert({
+          where: { key: MCP_API_KEY_HASH_KEY },
+          update: { value: hashToken(apiKey) },
+          create: { key: MCP_API_KEY_HASH_KEY, value: hashToken(apiKey) },
+        }),
+        prisma.appSetting.upsert({
+          where: { key: MCP_API_KEY_LAST4_KEY },
+          update: { value: last4 },
+          create: { key: MCP_API_KEY_LAST4_KEY, value: last4 },
+        }),
+      ]);
+      console.log(`[mcp] generate_mcp_api_key last4=${last4}`);
+      return json({ apiKey, last4, note: "Clé affichée une seule fois ; seul son hash est stocké." });
+    },
+  );
+
+  server.registerTool(
+    "get_mcp_api_key_status",
+    {
+      title: "État de la clé Bearer /api/mcp",
+      description:
+        "Indique si une clé Bearer est définie (via les paramètres ou la variable MCP_API_KEY), avec ses 4 derniers caractères. La clé elle-même n'est jamais renvoyée.",
+      inputSchema: {},
+    },
+    async () => {
+      const [hash, last4] = await Promise.all([
+        prisma.appSetting.findUnique({ where: { key: MCP_API_KEY_HASH_KEY } }),
+        prisma.appSetting.findUnique({ where: { key: MCP_API_KEY_LAST4_KEY } }),
+      ]);
+      return json({
+        hasKey: Boolean(hash),
+        last4: last4?.value ?? null,
+        hasEnvKey: Boolean(process.env.MCP_API_KEY),
+      });
+    },
+  );
+
+  server.registerTool(
+    "revoke_mcp_api_key",
+    {
+      title: "Révoquer la clé Bearer /api/mcp",
+      description:
+        "Supprime la clé Bearer générée depuis les paramètres (celle du .env, MCP_API_KEY, n'est pas touchée). Les clients qui l'utilisent reçoivent 401.",
+      inputSchema: {},
+    },
+    async () => {
+      await prisma.$transaction([
+        prisma.appSetting.deleteMany({ where: { key: MCP_API_KEY_HASH_KEY } }),
+        prisma.appSetting.deleteMany({ where: { key: MCP_API_KEY_LAST4_KEY } }),
+      ]);
+      console.log("[mcp] revoke_mcp_api_key done");
+      return json({ hasKey: false, hasEnvKey: Boolean(process.env.MCP_API_KEY) });
     },
   );
 
