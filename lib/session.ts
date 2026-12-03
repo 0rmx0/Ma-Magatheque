@@ -1,7 +1,9 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 
 export const SESSION_COOKIE = "magatheque_session";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+
+let devSecret: string | null = null;
 
 export function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET;
@@ -9,7 +11,12 @@ export function getAuthSecret(): string {
   if (process.env.NODE_ENV === "production") {
     throw new Error("AUTH_SECRET is not set");
   }
-  return "dev-only-insecure-secret";
+  // Random per boot in dev: tokens signed with one dev instance's fallback
+  // secret are not valid on another.
+  if (!devSecret) {
+    devSecret = randomBytes(32).toString("hex");
+  }
+  return devSecret;
 }
 
 function sign(payload: string, secret: string): string {

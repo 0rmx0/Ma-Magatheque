@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { isHttpUrl, isPublicIp, parseClientMetadataDocument } = await import("../lib/cimd.ts");
+const { isHttpUrl, isPublicIp, normalizeIp, parseClientMetadataDocument } = await import(
+  "../lib/cimd.ts"
+);
 
 test("isHttpUrl accepts only http(s) URLs", () => {
   assert.equal(isHttpUrl("https://client.example.com/metadata.json"), true);
@@ -27,6 +29,25 @@ test("isPublicIp refuses loopback/private/link-local/CGNAT", () => {
   assert.equal(isPublicIp("fd00::1"), false);
   assert.equal(isPublicIp("fe80::1"), false);
   assert.equal(isPublicIp("0.0.0.0"), false);
+  // IPv4-mapped IPv6 must be re-checked as IPv4
+  assert.equal(isPublicIp("::ffff:127.0.0.1"), false);
+  assert.equal(isPublicIp("::ffff:10.0.0.1"), false);
+  assert.equal(isPublicIp("::ffff:8.8.8.8"), true);
+  // NAT64 encodes any IPv4, including private ones
+  assert.equal(isPublicIp("64:ff9b::127.0.0.1"), false);
+  assert.equal(isPublicIp("64:ff9b::8.8.8.8"), false);
+  // other reserved ranges
+  assert.equal(isPublicIp("192.0.0.8"), false);
+  assert.equal(isPublicIp("198.18.0.1"), false);
+  assert.equal(isPublicIp("224.0.0.1"), false);
+  assert.equal(isPublicIp("240.0.0.1"), false);
+  assert.equal(isPublicIp("2001:db8::1"), false);
+});
+
+test("normalizeIp unwraps IPv4-mapped IPv6", () => {
+  assert.equal(normalizeIp("::ffff:127.0.0.1"), "127.0.0.1");
+  assert.equal(normalizeIp("8.8.8.8"), "8.8.8.8");
+  assert.equal(normalizeIp("2606:4700::1"), "2606:4700::1");
 });
 
 test("parseClientMetadataDocument accepts a valid CIMD document", () => {

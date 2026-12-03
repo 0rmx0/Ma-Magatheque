@@ -97,11 +97,17 @@ export async function issueTokens(
   scope: string | null,
   resource: string | null,
 ): Promise<Response> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { tokenVersion: true },
+  });
+  if (!user) throw new Error("user not found");
   const accessToken = createAccessToken({
     userId,
     clientId: client.clientId,
     scope,
     resource,
+    tokenVersion: user.tokenVersion,
   });
   const refreshToken = generateToken();
   await prisma.oAuthRefreshToken.create({

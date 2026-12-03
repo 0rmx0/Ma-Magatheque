@@ -4,7 +4,7 @@ import {
   MCP_API_KEY_LAST4_KEY,
   generateApiKey,
 } from "@/lib/settings";
-import { hashToken } from "@/lib/oauth";
+import { assertSameOrigin, hashToken } from "@/lib/oauth";
 
 // Authenticated (session cookie required by the middleware). Manages the
 // bearer API key for /api/mcp. The plain key is returned ONLY by POST (shown
@@ -28,7 +28,10 @@ export async function GET() {
 }
 
 // Create or regenerate: the previous key is revoked.
-export async function POST() {
+export async function POST(req: Request) {
+  if (!assertSameOrigin(req)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
   const apiKey = generateApiKey();
   const last4 = apiKey.slice(-4);
   await prisma.$transaction([
@@ -46,7 +49,10 @@ export async function POST() {
   return Response.json({ apiKey, last4, hasEnvKey: Boolean(process.env.MCP_API_KEY) });
 }
 
-export async function DELETE() {
+export async function DELETE(req: Request) {
+  if (!assertSameOrigin(req)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
   await prisma.$transaction([
     prisma.appSetting.deleteMany({ where: { key: MCP_API_KEY_HASH_KEY } }),
     prisma.appSetting.deleteMany({ where: { key: MCP_API_KEY_LAST4_KEY } }),

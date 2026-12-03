@@ -16,6 +16,7 @@ const {
   generateToken,
   verifyTokenHash,
   checkRateLimit,
+  canonicalOrigin,
   ACCESS_TOKEN_TTL_SECONDS,
 } = await import("../lib/oauth.ts");
 
@@ -36,7 +37,7 @@ test("PKCE S256 challenge matches RFC 7636 appendix B example", () => {
 test("access token round trip", () => {
   const now = Date.now();
   const token = createAccessToken(
-    { userId: "u1", clientId: "mcp_x", scope: "mcp", resource: "https://h/api/mcp" },
+    { userId: "u1", clientId: "mcp_x", scope: "mcp", resource: "https://h/api/mcp", tokenVersion: 3 },
     now,
   );
   const payload = verifyAccessToken(token, now + 1000);
@@ -45,12 +46,13 @@ test("access token round trip", () => {
     clientId: "mcp_x",
     scope: "mcp",
     resource: "https://h/api/mcp",
+    tokenVersion: 3,
   });
 });
 
 test("access token expires and rejects tampering / wrong secret", () => {
   const now = Date.now();
-  const token = createAccessToken({ userId: "u1", clientId: "c", scope: null, resource: null }, now);
+  const token = createAccessToken({ userId: "u1", clientId: "c", scope: null, resource: null, tokenVersion: 0 }, now);
   assert.equal(verifyAccessToken(token, now + ACCESS_TOKEN_TTL_SECONDS * 1000 + 1), null);
   const [body, sig] = token.split(".");
   assert.equal(verifyAccessToken(`${body}.${sig.slice(0, -2)}aa`, now), null);
@@ -103,6 +105,20 @@ test("verifyTokenHash checks a token against its stored sha256 hash", () => {
   assert.equal(verifyTokenHash(token, hashToken(token)), true);
   assert.equal(verifyTokenHash(token + "x", hashToken(token)), false);
   assert.equal(verifyTokenHash(token, "not-hex"), false);
+});
+
+test("canonicalOrigin uses APP_URL when set, throws in production without it", () => {
+  const nodeEnv = process.env.NODE_ENV;
+  delete process.env.APP_URL;
+  process.env.NODE_ENV = "development";
+  assert.equal(canonicalOrigin(), "");
+  process.env.APP_URL = "https://mamangatheque.t4rdis.xyz";
+  assert.equal(canonicalOrigin(), "https://mamangatheque.t4rdis.xyz");
+  process.env.NODE_ENV = "production";
+  delete process.env.APP_URL;
+  assert.throws(() => canonicalOrigin(), /APP_URL/);
+  process.env.NODE_ENV = nodeEnv;
+  delete process.env.APP_URL;
 });
 
 test("rate limiter allows max then blocks, resets after window", () => {

@@ -1,8 +1,13 @@
 import { spawn } from "child_process";
 
+// Strips CR/LF so values can never inject extra RFC 5322 headers.
+const sanitize = (s: string) => s.replace(/[\r\n]/g, "");
+
 export function sendPasswordResetEmail(to: string, resetUrl: string): Promise<boolean> {
   const sendmail = process.env.SENDMAIL_PATH ?? "/usr/sbin/sendmail";
-  const from = process.env.MAIL_FROM ?? "Ma Mangatheque <no-reply@localhost>";
+  const from = sanitize(process.env.MAIL_FROM ?? "Ma Mangatheque <no-reply@localhost>");
+  to = sanitize(to);
+  resetUrl = sanitize(resetUrl);
   const message = [
     `From: ${from}`,
     `To: ${to}`,

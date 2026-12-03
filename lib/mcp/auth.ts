@@ -23,9 +23,16 @@ export async function isMcpRequestAuthorized(req: Request): Promise<boolean> {
     const access = verifyAccessToken(token);
     if (access) {
       // RFC 8707: a token carrying a resource must target this MCP server.
-      if (!access.resource || sameResource(access.resource, mcpResourceUrl(req))) {
-        return true;
+      if (access.resource && !sameResource(access.resource, mcpResourceUrl(req))) {
+        return false;
       }
+      // Revocation: the token embeds the user's tokenVersion; a password reset
+      // or logout bumps it, which invalidates all outstanding access tokens.
+      const user = await prisma.user.findUnique({
+        where: { id: access.userId },
+        select: { tokenVersion: true },
+      });
+      if (user && user.tokenVersion === access.tokenVersion) return true;
       return false;
     }
     const envKey = process.env.MCP_API_KEY;

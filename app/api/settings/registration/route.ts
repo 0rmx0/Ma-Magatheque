@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { REGISTRATION_OPEN_KEY, isRegistrationOpenValue } from "@/lib/settings";
+import { assertSameOrigin } from "@/lib/oauth";
 
 // Authenticated (session cookie required by the middleware): read and toggle
 // whether new accounts can be created from /login.
@@ -15,13 +16,13 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
+  if (!assertSameOrigin(req)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
   const body = await req.json().catch(() => null);
   const parsed = putSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json(
-      { error: "Données invalides", details: parsed.error.flatten() },
-      { status: 400 },
-    );
+    return Response.json({ error: "Données invalides" }, { status: 400 });
   }
   await prisma.appSetting.upsert({
     where: { key: REGISTRATION_OPEN_KEY },
