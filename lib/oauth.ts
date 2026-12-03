@@ -1,14 +1,18 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 
+
 // Same secret as the session cookie (lib/session.ts), duplicated here so this
 // module stays importable by `node --test` without path aliases/extensions.
+let devSecret: string | null = null;
+
 function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET;
   if (secret) return secret;
   if (process.env.NODE_ENV === "production") {
     throw new Error("AUTH_SECRET is not set");
   }
-  return "dev-only-insecure-secret";
+  if (!devSecret) devSecret = randomBytes(32).toString("hex");
+  return devSecret;
 }
 
 export const ACCESS_TOKEN_TTL_SECONDS = 60 * 60; // 1 h, stateless HMAC
@@ -19,7 +23,29 @@ export const MCP_RESOURCE_PATH = "/api/mcp";
 
 type HeaderLike = { get(name: string): string | null };
 
+// Canonical public origin. APP_URL (e.g. "https://mamangatheque.t4rdis.xyz")
+// is authoritative when set — required in production — so that public URLs
+// (reset links, OAuth issuer/resource, redirects, WWW-Authenticate) can never
+// be poisoned via client-controlled Host / X-Forwarded-Host headers.
+// Without APP_URL (dev), fall back to request headers.
+export function canonicalOrigin(): string {
+  const appUrl = process.env.APP_URL;
+  if (appUrl) {
+    try {
+      return new URL(appUrl).origin;
+    } catch {
+      throw new Error("APP_URL is not a valid URL");
+    }
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("APP_URL is not set");
+  }
+  return "";
+}
+
 export function originFromHeaders(h: HeaderLike): string {
+  const canonical = canonicalOrigin();
+  if (canonical) return canonical;
   const proto = h.get("x-forwarded-proto") ?? "http";
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   return `${proto}://${host}`;
@@ -27,6 +53,22 @@ export function originFromHeaders(h: HeaderLike): string {
 
 export function requestOrigin(req: Request): string {
   return originFromHeaders(req.headers);
+}
+
+// Rejects cross-origin requests on mutating endpoints (login CSRF guard):
+// if an Origin header is present, its host must match APP_URL.
+export function assertSameOrigin(req: Request): boolean {
+  const origin = req.headers.get("origin");
+  if (!origin) return true; // non-browser clients (curl, MCP) send no Origin
+  const canonical = canonicalOrigin();
+  if (canonical) {
+    try {
+      return new URL(origin).host === new URL(canonical).host;
+    } catch {
+      return false;
+    }
+  }
+  return true; // dev without APP_URL: skip
 }
 
 export function mcpResourceUrl(req: Request): string {
@@ -115,6 +157,7 @@ export type AccessTokenPayload = {
   clientId: string;
   scope: string | null;
   resource: string | null;
+  tokenVersion: number;
 };
 
 function sign(payload: string): string {
@@ -132,6 +175,7 @@ export function createAccessToken(
       cid: payload.clientId,
       scope: payload.scope,
       res: payload.resource,
+      v: payload.tokenVersion,
       exp,
     }),
     "utf8",
@@ -157,6 +201,7 @@ export function verifyAccessToken(
       typeof data?.sub !== "string" ||
       typeof data?.cid !== "string" ||
       typeof data?.exp !== "number" ||
+      typeof data?.v !== "number" ||
       data.exp <= now
     ) {
       return null;
@@ -166,6 +211,7 @@ export function verifyAccessToken(
       clientId: data.cid,
       scope: typeof data.scope === "string" ? data.scope : null,
       resource: typeof data.res === "string" ? data.res : null,
+      tokenVersion: data.v,
     };
   } catch {
     return null;
@@ -199,9 +245,15 @@ export function checkRateLimit(
 }
 
 export function clientIp(req: Request): string {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    req.headers.get("x-real-ip") ??
-    "unknown"
-  );
+  // The reverse proxy appends the real peer IP at the END of X-Forwarded-For
+  // (proxy_add_x_forwarded_for), so the last entry is the one to trust;
+  // x-real-ip (set by nginx) wins when present.
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const xff = req.headers.get("x-forwarded-for");
+  if (xff) {
+    const parts = xff.split(",").map((s) => s.trim()).filter(Boolean);
+    if (parts.length) return parts[parts.length - 1];
+  }
+  return "unknown";
 }

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { setSessionCookie } from "@/lib/auth";
 import { REGISTRATION_OPEN_KEY, isRegistrationOpenValue } from "@/lib/settings";
+import { assertSameOrigin, checkRateLimit, clientIp } from "@/lib/oauth";
 
 const registerSchema = z.object({
   email: z.string().email().max(255),
@@ -12,13 +13,16 @@ const registerSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  if (!assertSameOrigin(req)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (!checkRateLimit(`register:ip:${clientIp(req)}`, 5, 60_000)) {
+    return NextResponse.json({ error: "Trop de tentatives, réessayez plus tard" }, { status: 429 });
+  }
   const body = await req.json().catch(() => null);
   const parsed = registerSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Données invalides", details: parsed.error.flatten() },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Données invalides" }, { status: 400 });
   }
   const email = parsed.data.email.trim().toLowerCase();
   const setting = await prisma.appSetting.findUnique({

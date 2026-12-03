@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth";
 import {
   AUTH_CODE_TTL_SECONDS,
+  assertSameOrigin,
   checkRateLimit,
   clientIp,
   generateToken,
@@ -58,11 +59,16 @@ async function readParams(
 // registered (never redirect to an arbitrary URI).
 // CIMD: a client_id that is an http(s) URL is resolved by fetching its metadata
 // document (registered on the fly as a public client, no secret).
-async function loadClient(redirectUri: string, clientId: string) {
+async function loadClient(redirectUri: string, clientId: string, req: Request) {
   let client = await prisma.oAuthClient.findUnique({ where: { clientId } });
   if (!client && isHttpUrl(clientId)) {
     const host = new URL(clientId).host;
-    if (!checkRateLimit(`cimd:${host}`, 10, 60_000)) return null;
+    if (
+      !checkRateLimit(`cimd:${host}`, 10, 60_000) ||
+      !checkRateLimit(`cimd:ip:${clientIp(req)}`, 20, 60_000)
+    ) {
+      return null;
+    }
     const doc = await fetchClientMetadataDocument(clientId);
     if (!doc) return null;
     client = await prisma.oAuthClient.upsert({
@@ -76,6 +82,23 @@ async function loadClient(redirectUri: string, clientId: string) {
         clientSecretHash: null,
       },
     });
+    // Cap CIMD-originated clients (client_id is a URL) to avoid DB flooding.
+    const cimdCount = await prisma.oAuthClient.count({
+      where: { clientId: { startsWith: "http://" } },
+    });
+    const cimdCount6 = await prisma.oAuthClient.count({
+      where: { clientId: { startsWith: "https://" } },
+    });
+    const total = cimdCount + cimdCount6;
+    if (total > 1000) {
+      const excess = await prisma.oAuthClient.findMany({
+        where: { OR: [{ clientId: { startsWith: "http://" } }, { clientId: { startsWith: "https://" } }] },
+        orderBy: { createdAt: "asc" },
+        take: total - 1000,
+        select: { id: true },
+      });
+      await prisma.oAuthClient.deleteMany({ where: { id: { in: excess.map((c) => c.id) } } });
+    }
   }
   if (!client || !client.redirectUris.includes(redirectUri)) return null;
   return client;
@@ -104,8 +127,11 @@ function validate(
 }
 
 export async function GET(req: Request) {
+  if (!checkRateLimit(`authorize:ip:${clientIp(req)}`, 30, 60_000)) {
+    return new Response("Too many requests", { status: 429 });
+  }
   const p = await readParams(req);
-  const client = await loadClient(p.redirectUri, p.clientId);
+  const client = await loadClient(p.redirectUri, p.clientId, req);
   if (!client) {
     return new Response("Invalid client_id or redirect_uri", { status: 400 });
   }
@@ -128,12 +154,15 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  if (!assertSameOrigin(req)) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
   if (!checkRateLimit(`${clientIp(req)}:authorize`, 20, 60_000)) {
     return new Response("Too many requests", { status: 429 });
   }
   const form = await req.formData();
   const p = await readParams(req, form);
-  const client = await loadClient(p.redirectUri, p.clientId);
+  const client = await loadClient(p.redirectUri, p.clientId, req);
   if (!client) {
     return new Response("Invalid client_id or redirect_uri", { status: 400 });
   }

@@ -1,5 +1,7 @@
+import { timingSafeEqual } from "crypto";
 import { prisma } from "@/lib/db";
 import {
+  assertSameOrigin,
   checkRateLimit,
   clientIp,
   hashToken,
@@ -10,7 +12,16 @@ import {
 } from "@/lib/oauth";
 import { authenticateClient, issueTokens, oauthError } from "@/app/oauth/_lib";
 
+function safeEqual(a: string, b: string): boolean {
+  const ba = Buffer.from(a, "utf8");
+  const bb = Buffer.from(b, "utf8");
+  return ba.length === bb.length && timingSafeEqual(ba, bb);
+}
+
 export async function POST(req: Request) {
+  if (!assertSameOrigin(req)) {
+    return oauthError(403, "invalid_request", "Forbidden");
+  }
   if (!checkRateLimit(`${clientIp(req)}:token`, 20, 60_000)) {
     return oauthError(429, "temporarily_unavailable", "Too many requests");
   }
@@ -36,13 +47,13 @@ export async function POST(req: Request) {
       record.usedAt ||
       record.expiresAt <= new Date() ||
       record.clientId !== client.id ||
-      record.redirectUri !== redirectUri
+      !safeEqual(record.redirectUri, redirectUri)
     ) {
       return oauthError(400, "invalid_grant", "Invalid or expired authorization code");
     }
     if (
       !isValidCodeVerifier(verifier) ||
-      pkceChallengeFromVerifier(verifier) !== record.codeChallenge
+      !safeEqual(pkceChallengeFromVerifier(verifier), record.codeChallenge)
     ) {
       return oauthError(400, "invalid_grant", "PKCE verification failed");
     }

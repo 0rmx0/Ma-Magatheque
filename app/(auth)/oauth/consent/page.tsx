@@ -72,9 +72,18 @@ export default async function ConsentPage({
     <input key={k} type="hidden" name={k} value={get(k) as string} />
   ));
 
+  const isCimd = /^https?:\/\//.test(client!.clientId);
+
   return (
     <div className="panel auth-panel">
       <h2>Autoriser l&apos;accès</h2>
+      {isCimd && (
+        <p className="message error">
+          Ce client s&apos;identifie par une URL de métadonnées (CIMD) :{" "}
+          <code>{client!.clientId}</code>. Vérifiez que ce domaine est bien celui du client attendu
+          avant d&apos;autoriser.
+        </p>
+      )}
       <p className="muted">
         <strong>{client!.name ?? client!.clientId}</strong> demande l&apos;accès à votre
         bibliothèque Ma Mangathèque via le serveur MCP

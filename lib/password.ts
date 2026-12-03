@@ -16,3 +16,7 @@ export function verifyPassword(password: string, stored: string): boolean {
   const expected = Buffer.from(hash, "hex");
   return derived.length === expected.length && timingSafeEqual(derived, expected);
 }
+
+// Fixed dummy hash so login can run a scrypt verify even when the user does
+// not exist (timing-based user enumeration guard).
+export const DUMMY_HASH = hashPassword("dummy-password-for-timing-equalization");

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { sendPasswordResetEmail } from "@/lib/mail";
+import { assertSameOrigin, checkRateLimit, clientIp } from "@/lib/oauth";
 
 const forgotSchema = z.object({
   email: z.string().email().max(255),
@@ -18,15 +19,22 @@ function requestOrigin(req: Request): string {
 }
 
 export async function POST(req: Request) {
+  if (!assertSameOrigin(req)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (!checkRateLimit(`forgot:ip:${clientIp(req)}`, 5, 60_000)) {
+    return NextResponse.json({ error: "Trop de tentatives, réessayez plus tard" }, { status: 429 });
+  }
   const body = await req.json().catch(() => null);
   const parsed = forgotSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Données invalides", details: parsed.error.flatten() },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Données invalides" }, { status: 400 });
   }
   const email = parsed.data.email.trim().toLowerCase();
+  if (!checkRateLimit(`forgot:email:${email}`, 3, 60_000)) {
+    // Same uniform response as the success path (no enumeration).
+    return NextResponse.json({ ok: true });
+  }
   const user = await prisma.user.findUnique({ where: { email } });
   if (user) {
     const token = randomBytes(32).toString("hex");
@@ -47,8 +55,9 @@ export async function POST(req: Request) {
     if (!sent) {
       if (process.env.NODE_ENV === "production") {
         console.error(`[auth] unable to send password reset e-mail to ${email}`);
-      } else {
-        console.log(`[auth] password reset link for ${email}: ${resetUrl}`);
+      } else if (process.env.DEV_RESET_LINK === "1") {
+        // Explicit opt-in only; never log the token itself.
+        console.log(`[auth] password reset requested for ${email} (token hash ${tokenHash.slice(0, 12)}…)`);
         return NextResponse.json({ ok: true, devResetUrl: resetUrl });
       }
     }

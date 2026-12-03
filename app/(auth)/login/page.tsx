@@ -9,7 +9,12 @@ type Mode = "login" | "register";
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") || "/";
+  // Only same-origin relative paths are allowed (no open redirect).
+  const rawRedirect = searchParams.get("redirect") || "/";
+  const redirect =
+    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//") && !rawRedirect.startsWith("/\\")
+      ? rawRedirect
+      : "/";
   const [mode, setMode] = useState<Mode>("login");
   const [registrationOpen, setRegistrationOpen] = useState(true);
   const [email, setEmail] = useState("");

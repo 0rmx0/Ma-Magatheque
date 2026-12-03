@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import { requestOrigin } from "@/lib/oauth";
 
 // node:crypto is used to verify the session cookie; the default edge runtime
 // cannot load it.
@@ -21,7 +23,7 @@ const PUBLIC_API = [
   "/oauth/revoke",
 ];
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (pathname.startsWith("/.well-known/") || pathname.startsWith("/api/mcp/.well-known/")) {
     return NextResponse.next();
@@ -31,17 +33,21 @@ export function middleware(req: NextRequest) {
   }
   const session = verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
   if (session) {
-    return NextResponse.next();
+    // Enforce revocation: the cookie embeds tokenVersion; a password reset or
+    // logout bumps it in the DB, which invalidates the cookie here.
+    const user = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { tokenVersion: true },
+    });
+    if (user && user.tokenVersion === session.tokenVersion) {
+      return NextResponse.next();
+    }
   }
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Non authentifié" }, { status: 401 });
   }
-  // Build the redirect URL from the forwarded headers: behind the nginx/YunoHost
-  // reverse proxy, req.nextUrl.host is the internal one (localhost:3000).
-  const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
-  const host =
-    req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? req.nextUrl.host;
-  const loginUrl = new URL("/login", `${proto}://${host}`);
+  // Canonical origin (APP_URL) so the redirect can never be poisoned via Host.
+  const loginUrl = new URL("/login", requestOrigin(req));
   loginUrl.searchParams.set("redirect", pathname);
   return NextResponse.redirect(loginUrl);
 }
