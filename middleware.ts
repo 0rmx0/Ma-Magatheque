@@ -23,7 +23,7 @@ const PUBLIC_API = [
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname.startsWith("/.well-known/")) {
+  if (pathname.startsWith("/.well-known/") || pathname.startsWith("/api/mcp/.well-known/")) {
     return NextResponse.next();
   }
   if (PUBLIC_PAGES.includes(pathname) || PUBLIC_API.includes(pathname)) {
