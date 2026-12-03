@@ -14,6 +14,7 @@ import {
   sameResource,
 } from "@/lib/oauth";
 import { redirectWithError } from "@/app/oauth/_lib";
+import { fetchClientMetadataDocument, isHttpUrl } from "@/lib/cimd";
 
 type AuthorizeParams = {
   clientId: string;
@@ -55,8 +56,27 @@ async function readParams(
 // Returns the client when client_id + redirect_uri are valid, null otherwise.
 // Errors are only redirected back to the client when the redirect URI is
 // registered (never redirect to an arbitrary URI).
+// CIMD: a client_id that is an http(s) URL is resolved by fetching its metadata
+// document (registered on the fly as a public client, no secret).
 async function loadClient(redirectUri: string, clientId: string) {
-  const client = await prisma.oAuthClient.findUnique({ where: { clientId } });
+  let client = await prisma.oAuthClient.findUnique({ where: { clientId } });
+  if (!client && isHttpUrl(clientId)) {
+    const host = new URL(clientId).host;
+    if (!checkRateLimit(`cimd:${host}`, 10, 60_000)) return null;
+    const doc = await fetchClientMetadataDocument(clientId);
+    if (!doc) return null;
+    client = await prisma.oAuthClient.upsert({
+      where: { clientId },
+      update: {},
+      create: {
+        clientId,
+        name: doc.client_name ?? null,
+        redirectUris: doc.redirect_uris,
+        tokenEndpointAuthMethod: "none",
+        clientSecretHash: null,
+      },
+    });
+  }
   if (!client || !client.redirectUris.includes(redirectUri)) return null;
   return client;
 }

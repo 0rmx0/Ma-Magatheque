@@ -67,6 +67,8 @@ export async function POST(req: Request) {
       response_types: ["code"],
       token_endpoint_auth_method: authMethod,
       scope: scope ?? "mcp",
+      client_id_issued_at: Math.floor(Date.now() / 1000),
+      client_secret_expires_at: 0,
     },
     { status: 201 },
   );
