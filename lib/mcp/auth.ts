@@ -1,17 +1,33 @@
 import { createHash, timingSafeEqual } from "crypto";
+import { getSessionUser } from "@/lib/auth";
+import { mcpResourceUrl, sameResource, verifyAccessToken } from "@/lib/oauth";
 
 function sha256(value: string): Buffer {
   return createHash("sha256").update(value).digest();
 }
 
-// The app sits behind a YunoHost reverse proxy (SSOwat): unauthenticated
-// requests never reach Next.js. MCP_API_KEY adds an app-level bearer check on
-// top of it, so /api/mcp can also be exposed as a public path for MCP clients
-// that cannot complete the SSOwat login flow.
-export function isMcpRequestAuthorized(req: Request): boolean {
-  const apiKey = process.env.MCP_API_KEY;
-  if (!apiKey) return true;
-  const match = /^Bearer (.+)$/i.exec(req.headers.get("authorization") ?? "");
-  if (!match) return false;
-  return timingSafeEqual(sha256(match[1].trim()), sha256(apiKey));
+// /api/mcp accepts three credentials:
+// - an OAuth 2.1 access token issued by this app's authorization server
+//   (flow: /.well-known/oauth-protected-resource -> /oauth/authorize -> /oauth/token);
+// - the static MCP_API_KEY bearer (legacy, for clients that cannot do OAuth);
+// - the browser session cookie (same-origin use).
+// The app sits behind a YunoHost reverse proxy (SSOwat) as an outer layer, but
+// /api/mcp is exempted from the session middleware so MCP clients can reach it.
+export async function isMcpRequestAuthorized(req: Request): Promise<boolean> {
+  const bearer = /^Bearer (.+)$/i.exec(req.headers.get("authorization") ?? "");
+  if (bearer) {
+    const token = bearer[1].trim();
+    const access = verifyAccessToken(token);
+    if (access) {
+      // RFC 8707: a token carrying a resource must target this MCP server.
+      if (!access.resource || sameResource(access.resource, mcpResourceUrl(req))) {
+        return true;
+      }
+      return false;
+    }
+    const apiKey = process.env.MCP_API_KEY;
+    if (apiKey && timingSafeEqual(sha256(token), sha256(apiKey))) return true;
+    return false;
+  }
+  return (await getSessionUser()) !== null;
 }
