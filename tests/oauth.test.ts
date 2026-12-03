@@ -61,15 +61,23 @@ test("access token expires and rejects tampering / wrong secret", () => {
   process.env.AUTH_SECRET = "test-secret";
 });
 
-test("redirect URI validation: https ok, http loopback ok, others rejected", () => {
+test("redirect URI validation: https ok, http loopback ok, custom schemes with host ok, others rejected", () => {
   assert.equal(isValidRedirectUri("https://claude.ai/api/mcp/callback"), true);
   assert.equal(isValidRedirectUri("http://localhost:8976/callback"), true);
   assert.equal(isValidRedirectUri("http://127.0.0.1:8976/cb"), true);
   assert.equal(isValidRedirectUri("http://[::1]:8976/cb"), true);
+  // Native apps (RFC 8252): custom scheme with a host is allowed
+  assert.equal(isValidRedirectUri("ai.mistral.vibe://oauth/callback"), true);
+  assert.equal(isValidRedirectUri("com.example.app://cb"), true);
+  assert.equal(isValidRedirectUri("com.example.app:/cb"), false); // no host
+  // Dangerous host-less schemes and non-http(s) without host are rejected
+  assert.equal(isValidRedirectUri("javascript:alert(1)"), false);
+  assert.equal(isValidRedirectUri("data:text/html,x"), false);
+  assert.equal(isValidRedirectUri("ftp://example.com"), false);
   assert.equal(isValidRedirectUri("http://evil.example.com/cb"), false);
   assert.equal(isValidRedirectUri("https://example.com/cb#frag"), false);
+  assert.equal(isValidRedirectUri("ai.mistral.vibe://cb#frag"), false);
   assert.equal(isValidRedirectUri("not a url"), false);
-  assert.equal(isValidRedirectUri("ftp://example.com"), false);
 });
 
 test("scope validation against supported scopes", () => {

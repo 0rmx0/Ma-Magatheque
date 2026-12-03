@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     return oauthError(
       400,
       "invalid_redirect_uri",
-      "Only https URIs (or http loopback for desktop clients) without fragment are allowed",
+      "Only https URIs, http loopback (desktop clients) or custom schemes with a host (native apps), without fragment",
     );
   }
   if (!isValidScope(scope)) {
